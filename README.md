@@ -1,33 +1,165 @@
+# boot2docker
 
+A maintained fork of [boot2docker](https://github.com/boot2docker/boot2docker), which
+was retired upstream. It's a small Tiny Core Linux ISO that runs Docker in a VM. We run
+it with `docker-machine` and Parallels Desktop on an Intel Mac.
 
-assuming your docker-machine name is `default` and you want to upgrade to `Docker version 24.0.7, build afdd53b`
+## Branches
 
+| Branch | Kernel | Parallels shared folders | Use it for |
+|---|---|---|---|
+| `master` | 6.1 LTS | yes | everything, this is the default |
+| [`kernel-6.18`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18) | 6.18 LTS | **no** | optional, if you want a newer kernel |
+
+`master` stays on 6.1 because the last Boot2Docker tools Parallels published
+(`19.0.0-54570`) don't build on newer kernels. kernel.org plans to support 6.1 until
+December 2027.
+
+To build the 6.18 ISO instead:
 
 ```bash
-sh build.sh
+git switch kernel-6.18
+bash build.sh
 ```
 
-The build script uses the `local-buildkit` builder. Configure it to use Google
-Public DNS for build steps (use the Docker context connected to your build daemon):
+Only do this if you share files over NFS (see below). To go back, switch to `master` and
+build again.
+
+## Build and install
+
+`build.sh` builds the ISO, copies it into the `default` machine and restarts it, so any
+running containers will stop.
+
+```bash
+bash build.sh
+```
+
+It uses a builder called `local-buildkit`, set up to use Google Public DNS. Create it
+once, from a Docker context named `local-buildkit-context` that points at your Docker
+daemon:
 
 ```bash
 docker buildx create --name local-buildkit --node local-buildkit0 --driver docker-container --buildkitd-config ./buildkitd.toml local-buildkit-context
 ```
 
+Or download an ISO from the [releases page](https://github.com/troyxmccall/boot2docker/releases).
 
-or grab the pre-built v24.0.7 iso here: https://github.com/troyxmccall/boot2docker/releases/download/v24.0.7/boot2docker.iso
+## Our setup
 
-----
+This is what we build and run on. Other versions may work, but we don't test them.
 
-on macOS I typically run something like:
+### Host
+
+| | |
+|---|---|
+| Mac | Mac Pro 5,1, Xeon W3690 (6 cores, 12 threads), 48 GB RAM |
+| macOS | Sequoia 15.8.4 |
+| Docker CLI / Buildx / Compose | 29.10.2 / 0.39.1 / 5.8.1, from Homebrew |
+| docker-machine | 0.16.2-gitlab.72, from Homebrew ([GitLab's fork](https://gitlab.com/gitlab-org/ci-cd/docker-machine)) |
+| Parallels driver | 2.0.1, built from [our fork](https://github.com/troyxmccall/docker-machine-parallels) |
+| docker-machine-nfs | run from a checkout of [our fork](https://github.com/troyxmccall/docker-machine-nfs) |
+
+The ISO is x86_64 only, and the Parallels driver doesn't support Apple Silicon.
+
+### Parallels
+
+| | |
+|---|---|
+| Parallels Desktop | 26.5.0 (57613). The driver needs the Pro or Business edition |
+| Hypervisor | Apple |
+| VM | all CPUs, 16 GB RAM, 120 GB disk, legacy BIOS, headless |
+| Network | Shared, virtio. The Mac is `10.211.55.2`, the VM is `10.211.55.3` |
+| Time sync | on, with time zone sync off |
+| Guest tools | 19.0.0-54570. Parallels lists them as outdated, which is expected |
+
+We also forward ports from the Mac to the VM in the Parallels Shared network settings.
+`localhost:5555` goes to Docker's port 2376, so this works from the Mac:
 
 ```bash
-docker-machine create --driver=parallels --parallels-disk-size 40000 --parallels-cpu-count -1 --parallels-memory 16384 --parallels-boot2docker-url https://github.com/troyxmccall/boot2docker/releases/download/v24.0.7/boot2docker.iso default
+eval "$(docker-machine env default)"     # sets the TLS certificates
+export DOCKER_HOST=tcp://localhost:5555
 ```
 
-----
+### Parallels driver
 
-### updating deps (in the Dockerfile)
+We use our own build of `docker-machine-driver-parallels`. It behaves the same as
+upstream 2.0.1, but is built with a current Go and newer dependencies. Install it as
+`/usr/local/bin/docker-machine-driver-parallels`, and check that Homebrew's
+`docker-machine-parallels` hasn't replaced it:
+
+```bash
+go version -m /usr/local/bin/docker-machine-driver-parallels | head -3
+```
+
+Ours shows a recent Go version and a `v2.0.0-2024...` module version.
+
+> **Don't delete your `default` machine on Parallels 26.** Parallels 26.5 doesn't
+> accept the `boot2docker` VM type that the driver asks for, so `docker-machine create` fails with
+> `exit status 255`. Existing machines still start, stop and take new ISOs.
+
+On a Parallels version that still has that VM type, create the machine with:
+
+```bash
+docker-machine create --driver=parallels \
+  --parallels-cpu-count -1 \
+  --parallels-memory 16384 \
+  --parallels-disk-size 120000 \
+  --parallels-boot2docker-url https://github.com/troyxmccall/boot2docker/releases/download/v29.9.2/boot2docker.iso \
+  default
+```
+
+## Sharing files over NFS
+
+We share folders with NFS rather than Parallels shared folders. It doesn't depend on the
+Parallels kernel modules, so it works on both branches.
+
+The Mac is the NFS server and the VM mounts the folders at the same paths, so
+`docker run -v "$HOME/projects/foo:/app"` works as you'd expect. Set it up with:
+
+```bash
+docker-machine start default
+~/projects/docker-machine-nfs/docker-machine-nfs.sh default \
+  --shared-folder="$HOME/projects" \
+  --keepalive-seconds=240 \
+  --force
+```
+
+It asks for your password, then:
+
+1. adds the folders to `/etc/exports` on the Mac and restarts `nfsd`
+2. writes `/var/lib/boot2docker/bootlocal.sh` in the VM, which mounts them on every boot
+3. restarts the VM and checks the mounts
+
+Use our fork, not Homebrew's `docker-machine-nfs`. Ours adds the keepalive, which stops
+mounts going stale when idle on Sequoia.
+
+What ends up configured:
+
+| | |
+|---|---|
+| `/etc/exports` | `"/System/Volumes/Data$HOME/projects" 10.211.55.3 -alldirs -mapall=<your uid>:<your gid>` |
+| `/etc/nfs.conf` | `nfs.server.mount.require_resv_port = 0`. The script doesn't set this for Parallels |
+| Mount options | `noacl,async,nolock,tcp,nfsvers=3` |
+
+Check that it worked:
+
+```bash
+docker-machine ssh default 'uname -r; mount | grep nfs'
+```
+
+### If something breaks
+
+- **Mounts are missing.** The export only allows the VM's IP. If that changed, run the
+  script again with `--force`.
+- **Mounts go stale.** Give `nfsd` Full Disk Access in System Settings > Privacy &
+  Security, then run `sudo nfsd restart`.
+- **Your own `bootlocal.sh` changes disappeared.** The script overwrites that file.
+- **Composer says "Could not delete ...".** BusyBox `rm`, which Alpine images use, skips
+  files when deleting over NFS. Run `apk add --no-cache coreutils` in the container first,
+  or delete `vendor` on the Mac. On 6.18
+  even folders with about 20 files can trigger it.
+
+## Updating dependencies
 
 To update Docker within the major version configured in `update.sh`, without
 waiting for the kernel or guest-tools download servers:
@@ -54,6 +186,4 @@ Download errors are printed with the failing command. Updating the Dockerfile
 does not change the running VM; `bash build.sh` builds the ISO and restarts
 the `default` machine with it.
 
-Linux stays on the 6.1 longterm series for compatibility with the pinned Parallels
-Boot2Docker tools (`19.0.0-54570`). The updater leaves this tools version unchanged;
-newer Parallels Desktop releases may not publish a Boot2Docker tools archive.
+The updater stays on the 6.1 kernel series and leaves the Parallels tools version alone.
