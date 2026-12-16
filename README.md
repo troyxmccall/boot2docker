@@ -1,4 +1,8 @@
-
+> **This is an optional branch with a 6.18 kernel.** The main version is
+> [`master`](https://github.com/troyxmccall/boot2docker/tree/master), which stays on 6.1.
+> Parallels shared folders don't work here, so only use this branch if you share files
+> over NFS. See the [`master` README](https://github.com/troyxmccall/boot2docker/blob/master/README.md)
+> for the full setup.
 
 assuming your docker-machine name is `default` and you want to upgrade to `Docker version 24.0.7, build afdd53b`
 
