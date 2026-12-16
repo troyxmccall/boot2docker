@@ -19,7 +19,7 @@ mirrors=(
 )
 
 # https://www.kernel.org/
-kernelBase='6.1'
+kernelBase='6.18'
 # https://download.docker.com/linux/static/stable/x86_64/
 dockerBase='29'
 # https://github.com/plougher/squashfs-tools/releases

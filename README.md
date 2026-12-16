@@ -54,6 +54,12 @@ Download errors are printed with the failing command. Updating the Dockerfile
 does not change the running VM; `bash build.sh` builds the ISO and restarts
 the `default` machine with it.
 
-Linux stays on the 6.1 longterm series for compatibility with the pinned Parallels
-Boot2Docker tools (`19.0.0-54570`). The updater leaves this tools version unchanged;
-newer Parallels Desktop releases may not publish a Boot2Docker tools archive.
+Linux follows the 6.18 longterm series. The updater leaves the pinned Parallels
+Boot2Docker tools (`19.0.0-54570`) unchanged; newer Parallels Desktop releases may
+not publish a Boot2Docker tools archive.
+
+> **Breaking change (Linux 6.1 → 6.18):** Parallels shared folders (`prl_fs`) no
+> longer work. Parallels' module does not support kernels newer than 6.1, so
+> `docker-machine` skips mounting them, and bind mounts that rely on them will not
+> see your host files. Use NFS to share host folders instead, or stay on a release
+> with a 6.1 kernel.

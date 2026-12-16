@@ -186,7 +186,7 @@ E27E5D8A3403A2EF66873BBCDEA66FF797772CDC \
 AC2B29BD34A6AFDDB3F68F35E7BFC8EC95861109"
 
 # updated via "update.sh"
-ENV LINUX_VERSION=6.1.195
+ENV LINUX_VERSION=6.18.68
 
 RUN wget -O /linux.tar.xz "https://cdn.kernel.org/pub/linux/kernel/v${LINUX_VERSION%%.*}.x/linux-${LINUX_VERSION}.tar.xz"; \
   wget -O /linux.tar.asc "https://cdn.kernel.org/pub/linux/kernel/v${LINUX_VERSION%%.*}.x/linux-${LINUX_VERSION}.tar.sign"; \
@@ -396,14 +396,20 @@ RUN wget -O /parallels.tgz "https://download.parallels.com/desktop/v${PARALLELS_
   mkdir /usr/src/parallels; \
   tar --extract --file /parallels.tgz --directory /usr/src/parallels --strip-components 1; \
   rm /parallels.tgz
+# Only prl_tg (host communication for prltoolsd) is built: prl_fs (shared folders)
+# does not support kernels newer than 6.1. Without it, docker-machine skips
+# mounting Parallels shared folders.
+COPY files/parallels-prl_tg.patch /
 RUN cp -vr /usr/src/parallels/tools/* ./; \
-  make -C /usr/src/parallels/kmods -f Makefile.kmods -j "$(nproc)" compile \
-    SRC='/usr/src/linux' \
-    KERNEL_DIR='/usr/src/linux' \
-    KVER="$(< /usr/src/linux/include/config/kernel.release)" \
-    PRL_FREEZE_SKIP=1 \
-  ; \
-  find /usr/src/parallels/kmods -name '*.ko' -exec cp -v '{}' lib/modules/*/ ';'; \
+  patch --directory=/usr/src/parallels --input=/parallels-prl_tg.patch --strip=1 --verbose; \
+  ( \
+    cd /usr/src/parallels/kmods/prl_tg/Toolgate/Guest/Linux/prl_tg; \
+    make -j "$(nproc)" \
+      KERNEL_DIR='/usr/src/linux' \
+      KVER="$(< /usr/src/linux/include/config/kernel.release)" \
+    ; \
+  ); \
+  cp -v /usr/src/parallels/kmods/prl_tg/Toolgate/Guest/Linux/prl_tg/prl_tg.ko lib/modules/*/; \
   tcl-chroot prltoolsd -V
 
 # https://github.com/xenserver/xe-guest-utilities/tags
