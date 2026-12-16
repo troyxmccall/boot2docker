@@ -1,5 +1,9 @@
 name: GitHub CI
 
+# Every push and pull request builds the ISO. Pushes to a release branch also publish
+# it as v<docker>-linux-<kernel>, unless that version has already been released.
+# Keep this file the same on master and kernel-6.18.
+
 permissions:
   contents: read
 
@@ -8,6 +12,8 @@ on:
   pull_request:
 
   push:
+    branches:
+      - '**'
 
   schedule:
     - cron: 0 0 * * 0
@@ -18,12 +24,29 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+
     steps:
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+
+      - name: Read Versions
+        id: version
+        run: |
+          set -Eeuo pipefail
+          docker="$(sed -n 's/^ENV DOCKER_VERSION=//p' Dockerfile)"
+          linux="$(sed -n 's/^ENV LINUX_VERSION=//p' Dockerfile)"
+          tag="v$docker-linux-$linux"
+          if ! [[ $tag =~ ^v[0-9]+[.][0-9]+[.][0-9]+(-[a-z0-9.]+)?-linux-[0-9]+([.][0-9]+)+$ ]]; then
+            echo >&2 "Could not read versions from the Dockerfile (got '$tag')"
+            exit 1
+          fi
+          echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
 
       - name: Prepare Environment
         run: docker system prune --all --force --volumes
+
       - name: Check Kernel Config
         run: |
           kernDups="$(files/kernel-config.d/.check-dups.sh)"
@@ -37,10 +60,82 @@ jobs:
         run: |
           set -Eeuo pipefail -x
           docker build -t boot2docker/boot2docker .
-          docker run --rm boot2docker/boot2docker > boot2docker.iso
+          mkdir dist
+          docker run --rm boot2docker/boot2docker > dist/boot2docker.iso
+          docker run --rm boot2docker/boot2docker cat /tmp/stats/state.md /tmp/stats/sums.md > dist/notes.md
+          (cd dist && sha256sum boot2docker.iso > boot2docker.iso.sha256)
+          # the checksum recorded during the build must match the file we publish
+          grep -qF "$(cut -d' ' -f1 dist/boot2docker.iso.sha256)" dist/notes.md
 
       - name: '"ls"'
-        run: ls -lh boot2docker.iso
+        run: ls -lh dist
 
       - name: '"docker images"'
         run: docker images
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: boot2docker-${{ steps.version.outputs.tag }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+
+    needs: build-test
+
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'troyxmccall/boot2docker' &&
+      (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/kernel-6.18')
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    concurrency:
+      group: release-${{ github.ref }}
+
+    steps:
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: boot2docker-${{ needs.build-test.outputs.tag }}
+          path: dist
+
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build-test.outputs.tag }}
+        run: |
+          set -Eeuo pipefail
+
+          existing="$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')"
+          if grep -qxF "refs/tags/$TAG" <<<"$existing"; then
+            echo "::notice::$TAG is already released, nothing to publish"
+            exit 0
+          fi
+
+          latest=true
+          if [ "$GITHUB_REF_NAME" != master ]; then
+            latest=false
+            {
+              echo "Optional build from the \`$GITHUB_REF_NAME\` branch."
+              echo
+              echo "**Parallels shared folders don't work on this kernel.** Use NFS, or the 6.1 release from \`master\`."
+              echo
+              cat dist/notes.md
+            } > notes.md
+          else
+            cp dist/notes.md notes.md
+          fi
+
+          gh release create "$TAG" \
+            dist/boot2docker.iso \
+            dist/boot2docker.iso.sha256 \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes-file notes.md \
+            --latest="$latest"
