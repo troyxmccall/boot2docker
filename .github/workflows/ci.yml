@@ -1,7 +1,8 @@
 name: GitHub CI
 
-# Every push and pull request builds the ISO. Pushes to a release branch also publish
-# it as v<docker>-linux-<kernel>, unless that version has already been released.
+# Every push and pull request builds the ISO. Pushes (and manual or update.yml
+# dispatches) on a release branch also publish it as v<docker>-linux-<kernel>,
+# unless that version has already been released.
 # Keep this file the same on master and kernel-6.18.
 
 permissions:
@@ -17,6 +18,10 @@ on:
 
   schedule:
     - cron: 0 0 * * 0
+
+  # update.yml pushes with GITHUB_TOKEN, which does not trigger push events,
+  # so it dispatches this workflow instead.
+  workflow_dispatch:
 
 jobs:
 
@@ -85,7 +90,7 @@ jobs:
     needs: build-test
 
     if: >-
-      github.event_name == 'push' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       github.repository == 'troyxmccall/boot2docker' &&
       (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/kernel-6.18')
 

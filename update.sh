@@ -4,10 +4,13 @@ set -Eeuo pipefail
 trap 'echo >&2 "Update failed at line $LINENO: $BASH_COMMAND"' ERR
 
 mode="${1:---all}"
-if [ "$#" -gt 1 ] || { [ "$mode" != '--all' ] && [ "$mode" != '--docker-only' ]; }; then
-  echo >&2 "Usage: $0 [--all|--docker-only]"
-  exit 2
-fi
+case "$#:$mode" in
+  [01]:--all | [01]:--docker-only | [01]:--kernel-docker) ;;
+  *)
+    echo >&2 "Usage: $0 [--all|--docker-only|--kernel-docker]"
+    exit 2
+    ;;
+esac
 
 cd "$(dirname "$(readlink -f "$BASH_SOURCE")")"
 
@@ -62,6 +65,27 @@ seds+=(
 if [ "$mode" = '--docker-only' ]; then
   sed -ri "${seds[@]}" Dockerfile
   echo "Dockerfile now pins Docker $dockerVersion (SHA256: $dockerSha256)."
+  exit 0
+fi
+
+echo "Checking Linux $kernelBase releases..."
+kernelVersion="$(
+  wget -O- 'https://www.kernel.org/releases.json' \
+    | jq -r --arg base "$kernelBase" '.releases[] | .version | select(startswith($base + "."))' \
+    | sort -Vu \
+    | tail -1
+)"
+if ! [[ $kernelVersion =~ ^${kernelBase//./[.]}[.][0-9]+$ ]]; then
+  echo >&2 "No Linux $kernelBase release found on kernel.org (got '$kernelVersion')."
+  exit 1
+fi
+seds+=(
+  -e 's!^ENV LINUX_VERSION=.*!ENV LINUX_VERSION='"$kernelVersion"'!'
+)
+
+if [ "$mode" = '--kernel-docker' ]; then
+  sed -ri "${seds[@]}" Dockerfile
+  echo "Dockerfile now pins Linux $kernelVersion and Docker $dockerVersion."
   exit 0
 fi
 
@@ -122,14 +146,6 @@ rootfsMd5="$(
 rootfsMd5="${rootfsMd5%% *}"
 seds+=(
   -e 's!^ENV TCL_ROOTFS.*!ENV TCL_ROOTFS="'"$rootfs"'" TCL_ROOTFS_MD5="'"$rootfsMd5"'"!'
-)
-
-kernelVersion="$(
-  wget -O- 'https://www.kernel.org/releases.json' \
-    | jq -r --arg base "$kernelBase" '.releases[] | .version | select(startswith($base + "."))'
-)"
-seds+=(
-  -e 's!^ENV LINUX_VERSION=.*!ENV LINUX_VERSION='"$kernelVersion"'!'
 )
 
 squashfsVersion="$(
