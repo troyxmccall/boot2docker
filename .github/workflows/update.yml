@@ -1,0 +1,69 @@
+name: Update Kernel and Docker
+
+# Bumps LINUX_VERSION and DOCKER_VERSION/DOCKER_SHA256 on each release branch,
+# using that branch's own update.sh (so master stays on 6.1.x and kernel-6.18
+# on 6.18.x), commits the change, and dispatches ci.yml to build and release it.
+# Scheduled workflows only run from the default branch, so this file lives on master.
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    - cron: 0 6 * * *
+  workflow_dispatch:
+
+concurrency:
+  group: update-versions
+
+jobs:
+
+  bump:
+
+    if: github.repository == 'troyxmccall/boot2docker'
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+      actions: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        branch:
+          - master
+          - kernel-6.18
+
+    steps:
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.branch }}
+
+      - name: Update Versions
+        run: ./update.sh --kernel-docker
+
+      - name: Commit and Dispatch CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ matrix.branch }}
+        run: |
+          set -Eeuo pipefail
+
+          if git diff --quiet -- Dockerfile; then
+            echo "::notice::$BRANCH is already up to date"
+            exit 0
+          fi
+
+          linux="$(sed -n 's/^ENV LINUX_VERSION=//p' Dockerfile)"
+          docker="$(sed -n 's/^ENV DOCKER_VERSION=//p' Dockerfile)"
+          git diff -- Dockerfile
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Chore | Bump Kernel to $linux and Docker to $docker" -- Dockerfile
+          git push origin "HEAD:refs/heads/$BRANCH"
+
+          gh workflow run ci.yml --ref "$BRANCH"
+          echo "::notice::$BRANCH bumped to Linux $linux and Docker $docker, CI dispatched"
