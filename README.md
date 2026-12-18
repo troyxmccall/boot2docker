@@ -4,24 +4,49 @@ A maintained fork of [boot2docker](https://github.com/boot2docker/boot2docker), 
 was retired upstream. It's a small Tiny Core Linux ISO that runs Docker in a VM. We run
 it with `docker-machine` and Parallels Desktop on an Intel Mac.
 
-## Branches
+## ISOs we ship
 
-| Branch | Kernel | cgroups | Parallels shared folders | Use it for |
-|---|---|---|---|---|
-| `master` | 6.1 LTS | v1 | yes | everything, this is the default |
-| [`kernel-6.18`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18) | 6.18 LTS | v1 | **no** | a newer kernel, with older containers |
-| [`kernel-6.18-cgroup2`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2) | 6.18 LTS | v2 | **no** | a newer kernel and cgroup v2 |
-| [`kernel-7.3`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3) | 7.3 stable | v2 | **no** | trying the latest kernel |
+Each branch has its own ISO on the [releases page](https://github.com/troyxmccall/boot2docker/releases).
+They all contain the same Docker version and differ in kernel and cgroup version.
 
-Every branch is released separately. Releases from `kernel-6.18-cgroup2` have `-cgroup2`
-at the end of their tag. 7.3 isn't a longterm kernel, so that branch only lasts until
-kernel.org drops 7.3, soon after 7.4 is out.
+| Branch | Kernel | cgroups | Parallels shared folders | Release tag | Use it for |
+|---|---|---|---|---|---|
+| `master` | 6.1 LTS | v1 | yes | `v<docker>-linux-6.1.x` | everything, this is the default |
+| [`kernel-6.18`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18) | 6.18 LTS | v1 | **no** | `v<docker>-linux-6.18.x` | a newer kernel, with older containers |
+| [`kernel-6.18-cgroup2`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2) | 6.18 LTS | v2 | **no** | `v<docker>-linux-6.18.x-cgroup2` | a newer kernel and cgroup v2 |
+| [`kernel-7.3`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3) | 7.3 stable | v2 | **no** | `v<docker>-linux-7.3.x` | trying the latest kernel |
+
+A daily job picks up new kernel and Docker versions on every branch, and a new ISO is
+released when the build passes. 7.3 isn't a longterm kernel, so that branch only lasts
+until kernel.org drops 7.3, soon after 7.4 is out.
+
+All of them include Parallels Tools `19.0.0-54570`, the last version Parallels published
+for Boot2Docker. Parallels Desktop lists these tools as outdated, which is expected.
+
+## ISOs we can't ship
+
+**We can't release an ISO with current Parallels Tools (26.x).** Parallels no longer
+publishes a Boot2Docker version of the tools. The current ones only come inside Parallels
+Desktop, and its license doesn't let us pass them on to other people. That also rules out
+attaching them to a release or a CI build.
+
+This matters because the 26.x tools don't need kernel modules, so shared folders work on
+6.18 and 7.3 with them. We've tested that, but only in our own builds. Without them:
+
+- on 6.18 and 7.3, share files over [NFS](#sharing-files-over-nfs)
+- if you need Parallels shared folders, use the 6.1 ISO from `master`
+
+If you have a Parallels Desktop license, check its terms before building an ISO with your
+own copy of the tools, and don't publish the result. Please don't open pull requests that
+add these tools to a release.
+
+## Choosing a branch
 
 `master` stays on 6.1 because the last Boot2Docker tools Parallels published
 (`19.0.0-54570`) don't build on newer kernels. kernel.org plans to support 6.1 until
 December 2027.
 
-To build the 6.18 ISO instead:
+To build another branch's ISO instead, for example 6.18:
 
 ```bash
 git switch kernel-6.18
