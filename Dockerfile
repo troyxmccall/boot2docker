@@ -186,7 +186,7 @@ E27E5D8A3403A2EF66873BBCDEA66FF797772CDC \
 AC2B29BD34A6AFDDB3F68F35E7BFC8EC95861109"
 
 # updated via "update.sh"
-ENV LINUX_VERSION=6.18.68
+ENV LINUX_VERSION=7.3.9
 
 RUN wget -O /linux.tar.xz "https://cdn.kernel.org/pub/linux/kernel/v${LINUX_VERSION%%.*}.x/linux-${LINUX_VERSION}.tar.xz"; \
   wget -O /linux.tar.asc "https://cdn.kernel.org/pub/linux/kernel/v${LINUX_VERSION%%.*}.x/linux-${LINUX_VERSION}.tar.sign"; \
@@ -465,15 +465,6 @@ RUN tcl-tce-load spice-vdagent; \
 
 # scan all built modules for kernel loading
 RUN tcl-chroot depmod "$(< /usr/src/linux/include/config/kernel.release)"
-
-# https://github.com/tianon/cgroupfs-mount/releases
-ENV CGROUPFS_MOUNT_VERSION=1.4
-ENV CGROUPFS_MOUNT_SHA256=2e341c1bd45b244531a2abc0ed387b9a9616db5ffff7c5004b2828f34c207174
-
-RUN wget -O usr/local/sbin/cgroupfs-mount "https://github.com/tianon/cgroupfs-mount/raw/${CGROUPFS_MOUNT_VERSION}/cgroupfs-mount"; \
-  echo "$CGROUPFS_MOUNT_SHA256 *usr/local/sbin/cgroupfs-mount" | sha256sum -c -; \
-  chmod +x usr/local/sbin/cgroupfs-mount; \
-  tcl-chroot cgroupfs-mount
 
 # https://download.docker.com/linux/static/stable/x86_64/
 # updated via "update.sh"

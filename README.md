@@ -1,8 +1,21 @@
-> **This is an optional branch with a 6.18 kernel.** The main version is
+> **This is an experimental branch: Linux 7.3 with cgroup v2 only.** The main version is
 > [`master`](https://github.com/troyxmccall/boot2docker/tree/master), which stays on 6.1.
 > Parallels shared folders don't work here, so only use this branch if you share files
 > over NFS. See the [`master` README](https://github.com/troyxmccall/boot2docker/blob/master/README.md)
 > for the full setup.
+
+### cgroup v2
+
+`/sys/fs/cgroup` is a single cgroup v2 mount, and the v1 cpuset and memory controllers
+are not built into the kernel. `docker info` should report `Cgroup Version: 2`. Images
+that ship an old systemd (before v247 or so), old JVMs, or anything that reads
+v1 paths such as `/sys/fs/cgroup/memory/memory.limit_in_bytes` need updating, or should
+stay on `master` or `kernel-6.18`.
+
+### Kernel support
+
+7.3 is a regular stable series, not a longterm one, so kernel.org stops updating it
+soon after 7.4 is out. To follow a newer series, change `kernelBase` in `update.sh`.
 
 assuming your docker-machine name is `default` and you want to upgrade to `Docker version 24.0.7, build afdd53b`
 
@@ -58,11 +71,11 @@ Download errors are printed with the failing command. Updating the Dockerfile
 does not change the running VM; `bash build.sh` builds the ISO and restarts
 the `default` machine with it.
 
-Linux follows the 6.18 longterm series. The updater leaves the pinned Parallels
+Linux follows the 7.3 stable series. The updater leaves the pinned Parallels
 Boot2Docker tools (`19.0.0-54570`) unchanged; newer Parallels Desktop releases may
 not publish a Boot2Docker tools archive.
 
-> **Breaking change (Linux 6.1 → 6.18):** Parallels shared folders (`prl_fs`) no
+> **Breaking change (Linux 6.1 → 7.3):** Parallels shared folders (`prl_fs`) no
 > longer work. Parallels' module does not support kernels newer than 6.1, so
 > `docker-machine` skips mounting them, and bind mounts that rely on them will not
 > see your host files. Use NFS to share host folders instead, or stay on a release
