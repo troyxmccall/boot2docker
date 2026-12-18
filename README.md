@@ -58,6 +58,14 @@ port 2376 only accepts clients with a certificate from the machine's CA, and pri
 in the VM are readable by root only. Don't set `DOCKER_TLS=no`, which opens port 2375 to
 anyone who can reach the VM. Anyone with `key.pem` has root on the VM, so guard it.
 
+### Shutdown
+
+Powering off or rebooting the VM stops containers properly first (`/etc/init.d/docker
+shutdown`, run from `/etc/inittab`), so databases can close cleanly. Containers get their
+normal stop timeout, which is 10 seconds unless you set `stop_grace_period` in Compose or
+`--stop-timeout`, up to 100 seconds in total because Parallels cuts the power after 120.
+Restart policies still apply at the next boot.
+
 ### Kernel support
 
 7.3 is a regular stable series, not a longterm one, so kernel.org stops updating it

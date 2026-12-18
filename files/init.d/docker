@@ -248,7 +248,7 @@ stop() {
 		echo "Stopping dockerd ($pid)"
 		kill "$pid"
 
-		i=30
+		i="${STOP_TIMEOUT:-30}"
 		while pid > /dev/null; do
 			sleep 1
 			i=$(expr $i - 1)
@@ -263,6 +263,35 @@ stop() {
 restart() {
 	stop
 	start
+}
+
+# run by init before everything gets killed (see /etc/inittab)
+shutdown() {
+	pid > /dev/null || return 0
+
+	# init's PATH doesn't include /usr/local
+	export PATH="/usr/local/sbin:/usr/local/bin:$PATH"
+
+	# dockerd leaves containers running when it stops with live-restore on, so turn that off for this boot
+	# ("docker stop" would do, but then "unless-stopped" containers wouldn't come back at the next boot)
+	config="$(readlink -f /etc/docker/daemon.json)"
+	if grep -q '"live-restore": *true' "$config" 2>/dev/null; then
+		tmp="/tmp/daemon.json.$$"
+		sed 's/"live-restore": *true/"live-restore": false/' "$config" > "$tmp"
+		mount -o bind "$tmp" "$config"
+		kill -s HUP "$(pid)"
+		i=10
+		while [ "$(timeout 5 docker info -f '{{.LiveRestoreEnabled}}' 2>/dev/null)" != 'false' ] && [ "$i" -gt 0 ]; do
+			sleep 1
+			i=$(expr $i - 1)
+		done
+	fi
+
+	# containers get their own stop timeout (10 seconds by default)
+	# Parallels cuts the power after 120 seconds, so leave some time to unmount the disk
+	STOP_TIMEOUT=100
+	echo 'Stopping containers'
+	stop
 }
 
 reload() {
@@ -284,12 +313,12 @@ status() {
 }
 
 case "$1" in
-	start|stop|restart|reload|status)
+	start|stop|restart|reload|status|shutdown)
 		"$1"
 		;;
 
 	*)
-		echo "Usage $0 {start|stop|restart|reload|status}"
+		echo "Usage $0 {start|stop|restart|reload|status|shutdown}"
 		exit 1
 		;;
 esac

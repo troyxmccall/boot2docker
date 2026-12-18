@@ -554,10 +554,13 @@ RUN awk -F: ' \
       next; \
     } \
     $1 ~ /^#?tty/ { next } \
+# stop containers properly before rc.shutdown kills everything
+    $3 == "shutdown" { print "::shutdown:/etc/init.d/docker shutdown" } \
     { print } \
   ' etc/inittab > etc/inittab.new; \
   mv etc/inittab.new etc/inittab; \
   grep forgiving-getty etc/inittab; \
+  grep -A1 '/etc/init.d/docker shutdown' etc/inittab | grep rc.shutdown; \
 # /sbin/autologin likes to invoke getty directly, so we skip that noise (especially since we want to always autologin)
 # (and getty's "-l" argument cannot accept anything but a single command to "exec" directly -- no args)
 # (and getty's "-n" argument to autologin doesn't seem to work properly)
