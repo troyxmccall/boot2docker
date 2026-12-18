@@ -4,7 +4,7 @@ name: GitHub CI
 # dispatches) on a release branch also publish it as v<docker>-linux-<kernel>,
 # unless that version has already been released. kernel-6.18-cgroup2 adds "-cgroup2"
 # to the tag, because it shares its versions with kernel-6.18.
-# Branches with Parallels Tools that we can't redistribute (anything but
+# Branches with Parallels Tools that I can't redistribute (anything but
 # 19.0.0-54570) are source only: no ISO is built, uploaded or released.
 # Keep this file the same on all branches.
 
@@ -57,13 +57,13 @@ jobs:
           echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
 
           # the last Parallels Tools published for Boot2Docker. Newer ones only come inside
-          # Parallels Desktop, and its license doesn't let us pass them on
+          # Parallels Desktop, and its license doesn't let me pass them on
           parallels="$(sed -n 's/^ENV PARALLELS_VERSION=//p' Dockerfile)"
           shippable=false
           if [ "$parallels" = 19.0.0-54570 ]; then
             shippable=true
           else
-            echo "::notice::Source only: we can't redistribute Parallels Tools '$parallels', so no ISO is built"
+            echo "::notice::Source only: I can't redistribute Parallels Tools '$parallels', so no ISO is built"
           fi
           echo "shippable=$shippable" | tee -a "$GITHUB_OUTPUT"
 
@@ -88,7 +88,7 @@ jobs:
           docker run --rm boot2docker/boot2docker > dist/boot2docker.iso
           docker run --rm boot2docker/boot2docker cat /tmp/stats/state.md /tmp/stats/sums.md > dist/notes.md
           (cd dist && sha256sum boot2docker.iso > boot2docker.iso.sha256)
-          # the checksum recorded during the build must match the file we publish
+          # the checksum recorded during the build must match the file I publish
           grep -qF "$(cut -d' ' -f1 dist/boot2docker.iso.sha256)" dist/notes.md
 
       - name: '"ls"'
@@ -169,11 +169,11 @@ jobs:
 
           cat >> notes.md <<'EOF'
 
-          ### ISOs we can't release
+          ### ISOs I can't release
 
-          This ISO includes Parallels Tools 19.0.0-54570, the last version Parallels published for Boot2Docker. We can't release ISOs with the current tools (26.x): they only come inside Parallels Desktop, and its license doesn't let us pass them on.
+          This ISO includes Parallels Tools 19.0.0-54570, the last version Parallels published for Boot2Docker. I can't release ISOs with the current tools (26.x): they only come inside Parallels Desktop, and its license doesn't let me pass them on.
 
-          The source for those builds is in [`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26) and [`kernel-6.18-cgroup2-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2-parallels26). If you have a Parallels Desktop license, check its terms before building one, and don't publish the result. [More in the README](https://github.com/troyxmccall/boot2docker#isos-we-cant-ship).
+          The source for those builds is in [`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26) and [`kernel-6.18-cgroup2-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2-parallels26). If you have a Parallels Desktop license, check its terms before building one, and don't publish the result. [What I run and what I can ship](https://github.com/troyxmccall/boot2docker#isos-i-cant-ship).
           EOF
 
           gh release create "$TAG" \
