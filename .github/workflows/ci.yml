@@ -2,8 +2,9 @@ name: GitHub CI
 
 # Every push and pull request builds the ISO. Pushes (and manual or update.yml
 # dispatches) on a release branch also publish it as v<docker>-linux-<kernel>,
-# unless that version has already been released.
-# Keep this file the same on master and kernel-6.18.
+# unless that version has already been released. kernel-6.18-cgroup2 adds "-cgroup2"
+# to the tag, because it shares its versions with kernel-6.18.
+# Keep this file the same on all release branches.
 
 permissions:
   contents: read
@@ -43,7 +44,10 @@ jobs:
           docker="$(sed -n 's/^ENV DOCKER_VERSION=//p' Dockerfile)"
           linux="$(sed -n 's/^ENV LINUX_VERSION=//p' Dockerfile)"
           tag="v$docker-linux-$linux"
-          if ! [[ $tag =~ ^v[0-9]+[.][0-9]+[.][0-9]+(-[a-z0-9.]+)?-linux-[0-9]+([.][0-9]+)+$ ]]; then
+          if [ "$GITHUB_REF_NAME" = kernel-6.18-cgroup2 ]; then
+            tag="$tag-cgroup2"
+          fi
+          if ! [[ $tag =~ ^v[0-9]+[.][0-9]+[.][0-9]+(-[a-z0-9.]+)?-linux-[0-9]+([.][0-9]+)+(-cgroup2)?$ ]]; then
             echo >&2 "Could not read versions from the Dockerfile (got '$tag')"
             exit 1
           fi
@@ -92,7 +96,7 @@ jobs:
     if: >-
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       github.repository == 'troyxmccall/boot2docker' &&
-      (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/kernel-6.18')
+      contains(fromJSON('["refs/heads/master", "refs/heads/kernel-6.18", "refs/heads/kernel-6.18-cgroup2", "refs/heads/kernel-7.3"]'), github.ref)
 
     runs-on: ubuntu-latest
 
@@ -123,11 +127,18 @@ jobs:
             exit 0
           fi
 
+          case "$GITHUB_REF_NAME" in
+            kernel-6.18) cgroup='cgroup v1. For v2, use the `-cgroup2` release.' ;;
+            *) cgroup='cgroup v2 only. Software that needs cgroup v1 should use a 6.1 or 6.18 release without `-cgroup2`.' ;;
+          esac
+
           latest=true
           if [ "$GITHUB_REF_NAME" != master ]; then
             latest=false
             {
               echo "Optional build from the \`$GITHUB_REF_NAME\` branch."
+              echo
+              echo "Uses $cgroup"
               echo
               echo "**Parallels shared folders don't work on this kernel.** Use NFS, or the 6.1 release from \`master\`."
               echo
