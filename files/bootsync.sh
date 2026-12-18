@@ -52,6 +52,12 @@ fi
 /usr/local/etc/init.d/prltoolsd start
 /etc/init.d/xe-linux-distribution start
 if modprobe hv_utils > /dev/null 2>&1; then
+	# Dynamic Memory: memory that Hyper-V adds stays offline (unused) by default
+	echo online > /sys/devices/system/memory/auto_online_blocks
+	for state in /sys/devices/system/memory/memory*/state; do
+		! grep -q offline "$state" || echo online > "$state"
+	done
+	modprobe hv_balloon
 	hv_kvp_daemon
 fi
 if grep -qi qemu /sys/class/dmi/id/sys_vendor 2>/dev/null; then
