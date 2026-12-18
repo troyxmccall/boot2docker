@@ -4,9 +4,8 @@ name: GitHub CI
 # dispatches) on a release branch also publish it as v<docker>-linux-<kernel>,
 # unless that version has already been released. kernel-6.18-cgroup2 adds "-cgroup2"
 # to the tag, because it shares its versions with kernel-6.18.
-# Branches with any Parallels Tools version other than 19.0.0-54570
-# are source only: no ISO is built, uploaded or released.
-# Keep this file the same on all branches.
+# Only Parallels Tools versions listed under "Read Versions" are built and released.
+# Keep this file the same on all release branches.
 
 permissions:
   contents: read
@@ -35,6 +34,7 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       shippable: ${{ steps.version.outputs.shippable }}
+      parallels: ${{ steps.version.outputs.parallels }}
 
     steps:
 
@@ -56,15 +56,15 @@ jobs:
           fi
           echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
 
-          # the last Parallels Tools published for Boot2Docker. I don't release ISOs
-          # with newer ones, which come inside Parallels Desktop
+          # 19.0.0 is the last version published for boot2docker, 26.5.0 comes from Parallels
+          # Desktop. Test a new version before adding it here
           parallels="$(sed -n 's/^ENV PARALLELS_VERSION=//p' Dockerfile)"
           shippable=false
-          if [ "$parallels" = 19.0.0-54570 ]; then
-            shippable=true
-          else
-            echo "::notice::Source only: I don't release ISOs with Parallels Tools '$parallels', so none is built"
-          fi
+          case "$parallels" in
+            19.0.0-54570 | 26.5.0-57613) shippable=true ;;
+            *) echo "::warning::Parallels Tools '$parallels' isn't on the tested list, so no ISO is built" ;;
+          esac
+          echo "parallels=$parallels" | tee -a "$GITHUB_OUTPUT"
           echo "shippable=$shippable" | tee -a "$GITHUB_OUTPUT"
 
       - name: Prepare Environment
@@ -137,6 +137,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.build-test.outputs.tag }}
+          PARALLELS: ${{ needs.build-test.outputs.parallels }}
         run: |
           set -Eeuo pipefail
 
@@ -159,22 +160,23 @@ jobs:
               echo
               echo "Uses $cgroup"
               echo
-              echo "**Parallels shared folders don't work on this kernel.** Use NFS, or the 6.1 release from \`master\`."
-              echo
               cat dist/notes.md
             } > notes.md
           else
             cp dist/notes.md notes.md
           fi
 
-          cat >> notes.md <<'EOF'
-
-          ### Parallels Tools
-
-          This ISO includes Parallels Tools 19.0.0-54570, the last version Parallels published for Boot2Docker. I don't release ISOs with the current tools (26.x) yet.
-
-          The source for builds with 26.x is in [`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26) and [`kernel-6.18-cgroup2-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2-parallels26). [What I ship and what I don't](https://github.com/troyxmccall/boot2docker#isos-i-dont-ship).
-          EOF
+          {
+            echo
+            echo '### Parallels Tools'
+            echo
+            case "$PARALLELS" in
+              19.*) echo "This ISO has Parallels Tools $PARALLELS, the last version Parallels published for boot2docker. Parallels Desktop lists it as outdated, which is expected." ;;
+              *) echo "This ISO has the unmodified Linux tools from Parallels Desktop $PARALLELS. Shared folders show up under \`/mnt/psf\` in the VM. I've only tested them on Parallels Desktop 26.5." ;;
+            esac
+            echo
+            echo "[Compare the versions](https://github.com/$GH_REPO#isos-i-ship)"
+          } >> notes.md
 
           gh release create "$TAG" \
             dist/boot2docker.iso \
