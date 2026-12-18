@@ -229,7 +229,13 @@ start() {
 	mkdir -p /var/lib/boot2docker/log
 
 	echo 'Starting dockerd'
-	dockerd --data-root "$DOCKER_DIR" -H unix:// $EXTRA_ARGS --pidfile "$PIDFILE" >> /var/lib/boot2docker/log/docker.log 2>&1 &
+	(
+		# dockerd only detects swap limit support from its own cgroup, and the root cgroup has no memory.swap.max
+		if mkdir -p /sys/fs/cgroup/dockerd && echo +memory > /sys/fs/cgroup/cgroup.subtree_control; then
+			echo 0 > /sys/fs/cgroup/dockerd/cgroup.procs
+		fi
+		exec dockerd --data-root "$DOCKER_DIR" -H unix:// $EXTRA_ARGS --pidfile "$PIDFILE"
+	) >> /var/lib/boot2docker/log/docker.log 2>&1 &
 }
 
 stop() {

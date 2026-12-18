@@ -1,8 +1,16 @@
-> **This is an optional branch with a 6.18 kernel.** The main version is
+> **This is an optional branch with a 6.18 kernel and cgroup v2 only.** The main version is
 > [`master`](https://github.com/troyxmccall/boot2docker/tree/master), which stays on 6.1.
 > Parallels shared folders don't work here, so only use this branch if you share files
 > over NFS. See the [`master` README](https://github.com/troyxmccall/boot2docker/blob/master/README.md)
 > for the full setup.
+
+### cgroup v2
+
+`/sys/fs/cgroup` is a single cgroup v2 mount, and the v1 cpuset and memory controllers
+are not built into the kernel. `docker info` should report `Cgroup Version: 2`. Images
+that ship an old systemd (before v247 or so), old JVMs, or anything that reads
+v1 paths such as `/sys/fs/cgroup/memory/memory.limit_in_bytes` need updating, or should
+stay on `master`.
 
 assuming your docker-machine name is `default` and you want to upgrade to `Docker version 24.0.7, build afdd53b`
 
