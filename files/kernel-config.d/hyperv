@@ -2,3 +2,7 @@ CONFIG_HYPERV=m
 CONFIG_HYPERV_NET=m
 CONFIG_HYPERV_STORAGE=m
 CONFIG_HYPERV_UTILS=m
+
+# Dynamic Memory (https://github.com/troyxmccall/boot2docker/issues/6)
+CONFIG_HYPERV_BALLOON=m
+CONFIG_MEMORY_HOTPLUG=y
