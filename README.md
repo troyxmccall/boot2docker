@@ -3,8 +3,8 @@
 > See the [`master` README](https://github.com/troyxmccall/boot2docker/blob/master/README.md)
 > for the full setup.
 >
-> **Source only: we don't release an ISO from this branch.** It uses Parallels Tools from
-> Parallels Desktop 26.5, and the license doesn't let us pass those on. If you have a
+> **Source only: I don't release an ISO from this branch.** It uses Parallels Tools from
+> Parallels Desktop 26.5, and the license doesn't let me pass those on. If you have a
 > Parallels Desktop license, check its terms before building, and don't publish the result.
 > For a ready-made ISO, use a release from [`kernel-6.18-cgroup2`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2).
 
@@ -20,7 +20,7 @@ stay on `master`.
 
 This branch uses the Linux tools from Parallels Desktop 26.5, taken from the public
 Desktop download, instead of the old Boot2Docker archive (19.0.0). They need no kernel
-modules, so they don't tie us to a kernel version. We only run them on Parallels 26.
+modules, so they don't tie me to a kernel version. I only run them on Parallels 26.
 
 `prltoolsd` mounts the VM's shared folders under `/mnt/psf/<name>`. New Parallels
 VMs also share iCloud, Dropbox and mounted volumes by default, with write access. Turn
