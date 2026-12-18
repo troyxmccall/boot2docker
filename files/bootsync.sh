@@ -12,8 +12,7 @@ if [ -s /var/lib/boot2docker/etc/hostname ]; then
 	sethostname "$hostname"
 fi
 
-# cgroup v2 only: one unified hierarchy, no v1 controllers
-mountpoint -q /sys/fs/cgroup || mount -t cgroup2 -o nsdelegate,memory_recursiveprot cgroup2 /sys/fs/cgroup
+cgroupfs-mount
 
 mkdir -p /var/lib/boot2docker/log
 chown docker /var/lib/boot2docker/log
