@@ -10,7 +10,7 @@ every day on an Intel Mac with Parallels Desktop and `docker-machine`.
 [Pick a version](#isos-i-ship) ·
 [Install it](#install) ·
 [What I run](#what-i-run) ·
-[What I don't ship](#isos-i-dont-ship)
+[Security defaults](#docker-security-defaults)
 
 ## The forks I use
 
@@ -38,9 +38,9 @@ Linux kernel and in cgroups, the kernel feature Docker uses to limit containers.
 | Branch | Kernel | cgroups | Parallels shared folders | Choose it if |
 |---|---|---|---|---|
 | **`master`** | 6.1 LTS | v1 | yes | you want the safe default |
-| [`kernel-6.18`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18) | 6.18 LTS | v1 | no, use NFS | you want a newer kernel but run older containers |
-| [`kernel-6.18-cgroup2`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2) | 6.18 LTS | v2 | no, use NFS | you want a newer kernel and cgroup v2 |
-| [`kernel-7.3`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3) | 7.3 | v2 | no, use NFS | you want to try the latest kernel |
+| [`kernel-6.18`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18) | 6.18 LTS | v1 | under `/mnt/psf` | you want a newer kernel but run older containers |
+| [`kernel-6.18-cgroup2`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2) | 6.18 LTS | v2 | under `/mnt/psf` | you want a newer kernel and cgroup v2 |
+| [`kernel-7.3`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3) | 7.3 | v2 | under `/mnt/psf` | you want to try the latest kernel |
 
 Releases are named after what's inside: `v29.10.2-linux-6.1.195` has Docker 29.10.2 and
 Linux 6.1.195. Names ending in `-cgroup2` come from the `kernel-6.18-cgroup2` branch.
@@ -49,38 +49,24 @@ New Docker and kernel versions are checked for daily, and an ISO is released whe
 build passes. `kernel-7.3` is temporary: 7.3 isn't a long-term kernel, so that branch ends
 when kernel.org stops updating it.
 
-## ISOs I don't ship
+### Parallels Tools
 
-**I don't release ISOs with current Parallels Tools (26.x) yet.** Parallels stopped
-publishing a boot2docker version of its tools after 19.0.0, so that's what my ISOs have.
-Parallels Desktop lists it as outdated, which is expected.
+The `master` ISO has Parallels Tools 19.0.0, the last version Parallels published for
+boot2docker. Parallels Desktop lists it as outdated, which is expected. The other three have
+the Linux tools from Parallels Desktop 26.5, which I've only tested on that version.
 
-The difference matters for shared folders. The 19.0.0 tools need kernel modules that don't
-build on kernels newer than 6.1, and the 26.x tools don't need any.
+Shared folders work in all of them, but not the same way:
 
-You can see how I build with the 26.x tools in these branches. They have no ISO to
-download, and the Dockerfiles fetch the tools from Parallels:
+- **`master`:** `docker-machine` mounts them at the same paths as on your Mac.
+- **The others:** they show up under `/mnt/psf/<name>`, and `docker-machine` still prints
+  "Shared folder ... is unavailable".
 
-- [`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26), the one I run
-- [`kernel-6.18-cgroup2-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2-parallels26)
-
-This page used to say the Parallels license doesn't allow sharing the newer tools. That was
-wrong: [it allows](https://www.parallels.com/about/legal/eula/) distributing Parallels Tools
-for use in Parallels virtual machines.
+[NFS](#share-files-with-the-vm) uses the same paths as your Mac in every version.
 
 ## What I run
 
-My own machine runs an ISO that isn't on the releases page. I built it from
-[`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26).
-The closest one you can download is the `kernel-7.3` release.
-
-| | What I run | `kernel-7.3` release |
-|---|---|---|
-| Kernel and cgroups | 7.3.9, v2 | the same |
-| Docker | 29.10.2 | the same |
-| Parallels Tools | 26.5.0 | 19.0.0 |
-| [Safer Docker defaults](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26#docker-security-defaults) | yes | not yet |
-| [Databases shut down cleanly with the VM](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26#shutdown) | yes | not yet |
+My own machine runs Linux 7.3 with cgroup v2, the same as the
+[`kernel-7.3`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3) release.
 
 I share files over [NFS](#share-files-with-the-vm), not Parallels shared folders.
 
@@ -196,6 +182,46 @@ set that for Parallels.
 | The folders stop responding | Give `nfsd` Full Disk Access in System Settings > Privacy & Security, then run `sudo nfsd restart` |
 | My changes to `bootlocal.sh` are gone | The script overwrites that file. Add them again after running it |
 | Composer says "Could not delete ..." | Alpine's `rm` skips files over NFS. Run `apk add --no-cache coreutils` in the container, or delete `vendor` on the Mac |
+
+## Docker security defaults
+
+The ISO's `/etc/docker/daemon.json` ([`files/daemon.json`](files/daemon.json)) sets:
+
+| Setting | Effect |
+|---|---|
+| `icc: false` | containers on the default `bridge` can't reach each other. Compose and other user-defined networks still work |
+| `no-new-privileges: true` | `sudo`, `su` and other setuid programs can't gain root inside a container |
+| `live-restore: true` | containers keep running while `dockerd` restarts. It doesn't work with Swarm |
+| `userland-proxy: false` | published ports use iptables only, without a `docker-proxy` process each |
+| `log-opts` | at most 3 log files of 10 MB per container |
+
+`no-new-privileges` and the log limits only apply to new containers, so recreate existing
+ones to pick them up.
+
+`userns-remap` is off, because it breaks common setups: existing images, containers and
+volumes disappear from view, containers can't use `/var/run/docker.sock` (Traefik,
+Portainer) or write to NFS folders owned by your Mac user, and `--privileged` containers
+such as BuildKit need `--userns=host`. To turn it on for a new machine, add
+`EXTRA_ARGS="$EXTRA_ARGS --userns-remap=default"` to the end of
+`/var/lib/boot2docker/profile` and restart Docker.
+
+Remote access follows [Docker's guide](https://docs.docker.com/engine/security/protect-access/):
+port 2376 only accepts clients with a certificate from the machine's CA, and private keys
+in the VM are readable by root only. Don't set `DOCKER_TLS=no`, which opens port 2375 to
+anyone who can reach the VM. Anyone with `key.pem` has root on the VM, so guard it.
+
+## Shutdown
+
+Powering off or rebooting the VM stops containers properly first (`/etc/init.d/docker
+shutdown`, run from `/etc/inittab`), so databases can close cleanly. Containers get their
+normal stop timeout, which is 10 seconds unless you set `stop_grace_period` in Compose or
+`--stop-timeout`, up to 100 seconds in total because Parallels cuts the power after 120.
+Restart policies still apply at the next boot.
+
+## Hyper-V Dynamic Memory
+
+On Hyper-V, the VM can give unused memory back to Windows and take more when it needs it.
+I can't test this myself, because I don't have a Hyper-V host.
 
 ## Build your own ISO
 
