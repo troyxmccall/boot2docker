@@ -1,10 +1,39 @@
 # boot2docker
 
 A maintained fork of [boot2docker](https://github.com/boot2docker/boot2docker), which
-was retired upstream. It's a small Tiny Core Linux ISO that runs Docker in a VM. We run
+was retired upstream. It's a small Tiny Core Linux ISO that runs Docker in a VM. I run
 it with `docker-machine` and Parallels Desktop on an Intel Mac.
 
-## ISOs we ship
+## What I run, ship and can't ship
+
+| | Kernel | cgroups | Parallels Tools | Where to get it |
+|---|---|---|---|---|
+| **What I run** | 7.3 | v2 | 26.5.0 | build it yourself from [`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26) |
+| **What I ship** | 6.1, 6.18 or 7.3 | v1 or v2 | 19.0.0 | [releases page](https://github.com/troyxmccall/boot2docker/releases) |
+| **What I can't ship** | any | any | 26.x | nowhere as an ISO, only as source |
+
+So the ISO on my own machine isn't one you can download. The closest release is
+`v<docker>-linux-7.3.x`.
+
+## What I run
+
+My `default` machine runs an ISO I built from
+[`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26):
+
+- Linux 7.3.9 with cgroup v2 only, and Docker 29.10.2
+- Parallels Tools 26.5.0, which match my Parallels Desktop and need no kernel modules
+- [Docker security defaults](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26#docker-security-defaults),
+  such as `no-new-privileges` and log size limits
+- a [shutdown](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26#shutdown) that gives
+  containers time to stop, so databases close cleanly
+
+The security defaults and the shutdown change aren't in the released ISOs yet. Nothing
+about them depends on Parallels, so that's only because I haven't released them.
+
+I share files over [NFS](#sharing-files-over-nfs), not Parallels shared folders. The rest
+of my hardware and settings are under [My setup](#my-setup).
+
+## ISOs I ship
 
 Each branch has its own ISO on the [releases page](https://github.com/troyxmccall/boot2docker/releases).
 They all contain the same Docker version and differ in kernel and cgroup version.
@@ -23,15 +52,15 @@ until kernel.org drops 7.3, soon after 7.4 is out.
 All of them include Parallels Tools `19.0.0-54570`, the last version Parallels published
 for Boot2Docker. Parallels Desktop lists these tools as outdated, which is expected.
 
-## ISOs we can't ship
+## ISOs I can't ship
 
-**We can't release an ISO with current Parallels Tools (26.x).** Parallels no longer
+**I can't release an ISO with current Parallels Tools (26.x).** Parallels no longer
 publishes a Boot2Docker version of the tools. The current ones only come inside Parallels
-Desktop, and its license doesn't let us pass them on to other people. That also rules out
+Desktop, and its license doesn't let me pass them on to other people. That also rules out
 attaching them to a release or a CI build.
 
 This matters because the 26.x tools don't need kernel modules, so shared folders work on
-6.18 and 7.3 with them. We've tested that, but only in our own builds. Without them:
+6.18 and 7.3 with them. I've tested that, but only in my own builds. Without them:
 
 - on 6.18 and 7.3, share files over [NFS](#sharing-files-over-nfs)
 - if you need Parallels shared folders, use the 6.1 ISO from `master`
@@ -83,9 +112,9 @@ docker buildx create --name local-buildkit --node local-buildkit0 --driver docke
 
 Or download an ISO from the [releases page](https://github.com/troyxmccall/boot2docker/releases).
 
-## Our setup
+## My setup
 
-This is what we build and run on. Other versions may work, but we don't test them.
+This is what I build and run on. Other versions may work, but I don't test them.
 
 ### Host
 
@@ -95,8 +124,8 @@ This is what we build and run on. Other versions may work, but we don't test the
 | macOS | Sequoia 15.8.4 |
 | Docker CLI / Buildx / Compose | 29.10.2 / 0.39.1 / 5.8.1, from Homebrew |
 | docker-machine | 0.16.2-gitlab.72, from Homebrew ([GitLab's fork](https://gitlab.com/gitlab-org/ci-cd/docker-machine)) |
-| Parallels driver | 2.0.1, built from [our fork](https://github.com/troyxmccall/docker-machine-parallels) |
-| docker-machine-nfs | run from a checkout of [our fork](https://github.com/troyxmccall/docker-machine-nfs) |
+| Parallels driver | 2.0.1, built from [my fork](https://github.com/troyxmccall/docker-machine-parallels) |
+| docker-machine-nfs | run from a checkout of [my fork](https://github.com/troyxmccall/docker-machine-nfs) |
 
 The ISO is x86_64 only, and the Parallels driver doesn't support Apple Silicon.
 
@@ -109,9 +138,9 @@ The ISO is x86_64 only, and the Parallels driver doesn't support Apple Silicon.
 | VM | all CPUs, 16 GB RAM, 120 GB disk, legacy BIOS, headless |
 | Network | Shared, virtio. The Mac is `10.211.55.2`, the VM is `10.211.55.3` |
 | Time sync | on, with time zone sync off |
-| Guest tools | 19.0.0-54570. Parallels lists them as outdated, which is expected |
+| Guest tools | 26.5.0-57613, from [my own build](#what-i-run). The released ISOs have 19.0.0-54570 |
 
-We also forward ports from the Mac to the VM in the Parallels Shared network settings.
+I also forward ports from the Mac to the VM in the Parallels Shared network settings.
 `localhost:5555` goes to Docker's port 2376, so this works from the Mac:
 
 ```bash
@@ -121,7 +150,7 @@ export DOCKER_HOST=tcp://localhost:5555
 
 ### Parallels driver
 
-We use our own build of `docker-machine-driver-parallels`. It behaves the same as
+I use my own build of `docker-machine-driver-parallels`. It behaves the same as
 upstream 2.0.1, but is built with a current Go and newer dependencies. Install it as
 `/usr/local/bin/docker-machine-driver-parallels`, and check that Homebrew's
 `docker-machine-parallels` hasn't replaced it:
@@ -130,7 +159,7 @@ upstream 2.0.1, but is built with a current Go and newer dependencies. Install i
 go version -m /usr/local/bin/docker-machine-driver-parallels | head -3
 ```
 
-Ours shows a recent Go version and a `v2.0.0-2024...` module version.
+Mine shows a recent Go version and a `v2.0.0-2024...` module version.
 
 > **Don't delete your `default` machine on Parallels 26.** Parallels 26.5 doesn't
 > accept the `boot2docker` VM type that the driver asks for, so `docker-machine create` fails with
@@ -149,7 +178,7 @@ docker-machine create --driver=parallels \
 
 ## Sharing files over NFS
 
-We share folders with NFS rather than Parallels shared folders. It doesn't depend on the
+I share folders with NFS rather than Parallels shared folders. It doesn't depend on the
 Parallels kernel modules, so it works on every branch.
 
 The Mac is the NFS server and the VM mounts the folders at the same paths, so
@@ -169,7 +198,7 @@ It asks for your password, then:
 2. writes `/var/lib/boot2docker/bootlocal.sh` in the VM, which mounts them on every boot
 3. restarts the VM and checks the mounts
 
-Use our fork, not Homebrew's `docker-machine-nfs`. Ours adds the keepalive, which stops
+Use my fork, not Homebrew's `docker-machine-nfs`. Mine adds the keepalive, which stops
 mounts going stale when idle on Sequoia.
 
 What ends up configured:
