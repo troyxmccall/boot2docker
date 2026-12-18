@@ -389,28 +389,32 @@ RUN tcl-tce-load open-vm-tools; \
   rm etc/profile.d/open-vm-tools.sh
 
 # https://www.parallels.com/products/desktop/download/
-# Pin the Boot2Docker tools archive; newer Desktop releases do not necessarily publish one.
-ENV PARALLELS_VERSION=19.0.0-54570
+# The Linux tools are not published on their own, so take them from the Desktop image.
+# Since they use VSOCK and FUSE, there are no kernel modules to build.
+ENV PARALLELS_VERSION=26.5.0-57613
+ENV PARALLELS_SHA256=6b165aac3f956561bf109abee0a04c2673e1b08c24920d21c59f607d9083f4f5
+# (ParallelsDesktop-X.Y.Z-BUILD.dmg SHA256, for verification)
 
-RUN wget -O /parallels.tgz "https://download.parallels.com/desktop/v${PARALLELS_VERSION%%.*}/$PARALLELS_VERSION/ParallelsTools-$PARALLELS_VERSION-boot2docker.tar.gz"; \
-  mkdir /usr/src/parallels; \
-  tar --extract --file /parallels.tgz --directory /usr/src/parallels --strip-components 1; \
-  rm /parallels.tgz
-# Only prl_tg (host communication for prltoolsd) is built: prl_fs (shared folders)
-# does not support kernels newer than 6.1. Without it, docker-machine skips
-# mounting Parallels shared folders.
-COPY files/parallels-prl_tg.patch /
-RUN cp -vr /usr/src/parallels/tools/* ./; \
-  patch --directory=/usr/src/parallels --input=/parallels-prl_tg.patch --strip=1 --verbose; \
-  ( \
-    cd /usr/src/parallels/kmods/prl_tg/Toolgate/Guest/Linux/prl_tg; \
-    make -j "$(nproc)" \
-      KERNEL_DIR='/usr/src/linux' \
-      KVER="$(< /usr/src/linux/include/config/kernel.release)" \
-    ; \
-  ); \
-  cp -v /usr/src/parallels/kmods/prl_tg/Toolgate/Guest/Linux/prl_tg/prl_tg.ko lib/modules/*/; \
-  tcl-chroot prltoolsd -V
+RUN wget -O /parallels.dmg "https://download.parallels.com/desktop/v${PARALLELS_VERSION%%.*}/$PARALLELS_VERSION/ParallelsDesktop-$PARALLELS_VERSION.dmg"; \
+  echo "$PARALLELS_SHA256 */parallels.dmg" | sha256sum -c -; \
+  7z e -o/ /parallels.dmg -r prl-tools-lin.iso; \
+  rm /parallels.dmg; \
+  7z x -o/usr/src/parallels /prl-tools-lin.iso; \
+  rm /prl-tools-lin.iso; \
+  install -v -m 0755 \
+    /usr/src/parallels/tools/tools64/bin/prl_fsd \
+    /usr/src/parallels/tools/tools64/bin/prlhosttime \
+    /usr/src/parallels/tools/tools64/bin/prltimesync \
+    /usr/src/parallels/tools/tools64/bin/prltoolsd \
+    usr/bin/; \
+  install -v -m 0755 /usr/src/parallels/tools/prlfsmountd.sh usr/bin/prlfsmountd; \
+  install -v -m 0755 /usr/src/parallels/tools/mount.fuse.prl_fsd sbin/mount.fuse.prl_fsd; \
+  install -v -m 0755 /usr/src/parallels/tools/tools64/sbin/prl_nettool usr/sbin/; \
+  tcl-chroot prltoolsd -V; \
+# prl_fsd needs a Parallels host even for "--version", so only check that its libraries resolve
+  libs="$(tcl-chroot sh -c 'LD_TRACE_LOADED_OBJECTS=1 prl_fsd')"; \
+  grep 'libfuse[.]so[.]2 => /' <<<"$libs"; \
+  ! grep 'not found' <<<"$libs"
 
 # https://github.com/xenserver/xe-guest-utilities/tags
 # updated via "update.sh"
@@ -589,6 +593,9 @@ RUN mv usr/local/etc/ssh/sshd_config usr/local/etc/ssh/sshd_config.orig; \
 # explicit UTC timezone (especially for container bind-mounting)
   echo 'UTC' > etc/timezone; \
   cp -vL /usr/share/zoneinfo/UTC etc/localtime; \
+# prltimesync crashes if there is no zoneinfo at all
+  mkdir -p usr/share/zoneinfo; \
+  cp -vL /usr/share/zoneinfo/UTC usr/share/zoneinfo/UTC; \
 # "dockremap" user/group so "--userns-remap=default" works out-of-the-box
   tcl-chroot addgroup -S dockremap; \
   tcl-chroot adduser -S -G dockremap dockremap; \

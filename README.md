@@ -1,7 +1,6 @@
 > **This is an optional branch with a 6.18 kernel and cgroup v2 only.** The main version is
 > [`master`](https://github.com/troyxmccall/boot2docker/tree/master), which stays on 6.1.
-> Parallels shared folders don't work here, so only use this branch if you share files
-> over NFS. See the [`master` README](https://github.com/troyxmccall/boot2docker/blob/master/README.md)
+> See the [`master` README](https://github.com/troyxmccall/boot2docker/blob/master/README.md)
 > for the full setup.
 
 ### cgroup v2
@@ -11,6 +10,26 @@ are not built into the kernel. `docker info` should report `Cgroup Version: 2`. 
 that ship an old systemd (before v247 or so), old JVMs, or anything that reads
 v1 paths such as `/sys/fs/cgroup/memory/memory.limit_in_bytes` need updating, or should
 stay on `master`.
+
+### Parallels Tools
+
+This branch uses the Linux tools from Parallels Desktop 26.5, taken from the public
+Desktop download, instead of the old Boot2Docker archive (19.0.0). They need no kernel
+modules, so they don't tie us to a kernel version. We only run them on Parallels 26.
+
+`prltoolsd` mounts the VM's shared folders under `/mnt/psf/<name>`. New Parallels
+VMs also share iCloud, Dropbox and mounted volumes by default, with write access. Turn
+that off unless you want containers to be able to reach them:
+
+```bash
+prlctl set <vm> --shared-cloud off --smart-mount off
+```
+
+Folders whose Mac group isn't `staff` (`wheel`, for example) may be read-only in the VM,
+because Parallels doesn't pass their group through. `chgrp staff` fixes that.
+
+`docker-machine` itself still looks for the old `prl_fs` module, so it skips mounting
+shares at their Mac paths. Use NFS if you need `docker run -v "$HOME/..."` to work.
 
 assuming your docker-machine name is `default` and you want to upgrade to `Docker version 24.0.7, build afdd53b`
 
@@ -66,12 +85,5 @@ Download errors are printed with the failing command. Updating the Dockerfile
 does not change the running VM; `bash build.sh` builds the ISO and restarts
 the `default` machine with it.
 
-Linux follows the 6.18 longterm series. The updater leaves the pinned Parallels
-Boot2Docker tools (`19.0.0-54570`) unchanged; newer Parallels Desktop releases may
-not publish a Boot2Docker tools archive.
-
-> **Breaking change (Linux 6.1 → 6.18):** Parallels shared folders (`prl_fs`) no
-> longer work. Parallels' module does not support kernels newer than 6.1, so
-> `docker-machine` skips mounting them, and bind mounts that rely on them will not
-> see your host files. Use NFS to share host folders instead, or stay on a release
-> with a 6.1 kernel.
+Linux follows the 6.18 longterm series. The updater doesn't touch the Parallels version or
+checksum; change both in the Dockerfile when you update Parallels Desktop.
