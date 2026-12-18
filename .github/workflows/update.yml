@@ -1,8 +1,13 @@
 name: Update Kernel and Docker
 
-# Bumps LINUX_VERSION and DOCKER_VERSION/DOCKER_SHA256 on each release branch,
+# Bumps LINUX_VERSION and DOCKER_VERSION/DOCKER_SHA256 on each branch below,
 # using that branch's own update.sh (so each stays on its own kernel series),
 # commits the change, and dispatches ci.yml to build and release it.
+# Nothing else on a branch changes, so each keeps its own features and docs.
+# Version bumps on master are also merged into the other branches, without changing
+# their files, so they don't show as behind master. Any other change on master
+# needs merging by hand.
+# The -parallels26 branches are source only: ci.yml never releases them.
 # Scheduled workflows only run from the default branch, so this file lives on master.
 
 permissions:
@@ -30,18 +35,47 @@ jobs:
 
     strategy:
       fail-fast: false
+      # master goes first, so the others can merge its bump
+      max-parallel: 1
       matrix:
         branch:
           - master
           - kernel-6.18
           - kernel-6.18-cgroup2
           - kernel-7.3
+          - kernel-7.3-parallels26
+          - kernel-6.18-cgroup2-parallels26
 
     steps:
 
       - uses: actions/checkout@v7
         with:
           ref: ${{ matrix.branch }}
+          fetch-depth: 0
+
+      - name: Merge Version Bumps From Master
+        env:
+          BRANCH: ${{ matrix.branch }}
+        run: |
+          set -Eeuo pipefail
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          git fetch origin +refs/heads/master:refs/remotes/origin/master
+          if git merge-base --is-ancestor origin/master HEAD; then
+            exit 0
+          fi
+
+          other="$(git log --format=%s HEAD..origin/master | sed '/^Chore | Bump Kernel to /d')"
+          if [ -n "$other" ]; then
+            echo "::warning::$BRANCH is behind master by more than version bumps, merge master by hand"
+            exit 0
+          fi
+
+          # this branch has its own versions, so keep its files as they are
+          git merge -s ours -m "Chore | Merge master's version bump into $BRANCH" origin/master
+          git push origin "HEAD:refs/heads/$BRANCH"
 
       - name: Update Versions
         run: ./update.sh --kernel-docker
@@ -62,8 +96,6 @@ jobs:
           docker="$(sed -n 's/^ENV DOCKER_VERSION=//p' Dockerfile)"
           git diff -- Dockerfile
 
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m "Chore | Bump Kernel to $linux and Docker to $docker" -- Dockerfile
           git push origin "HEAD:refs/heads/$BRANCH"
 
