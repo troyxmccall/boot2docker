@@ -6,10 +6,16 @@ it with `docker-machine` and Parallels Desktop on an Intel Mac.
 
 ## Branches
 
-| Branch | Kernel | Parallels shared folders | Use it for |
-|---|---|---|---|
-| `master` | 6.1 LTS | yes | everything, this is the default |
-| [`kernel-6.18`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18) | 6.18 LTS | **no** | optional, if you want a newer kernel |
+| Branch | Kernel | cgroups | Parallels shared folders | Use it for |
+|---|---|---|---|---|
+| `master` | 6.1 LTS | v1 | yes | everything, this is the default |
+| [`kernel-6.18`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18) | 6.18 LTS | v1 | **no** | a newer kernel, with older containers |
+| [`kernel-6.18-cgroup2`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2) | 6.18 LTS | v2 | **no** | a newer kernel and cgroup v2 |
+| [`kernel-7.3`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3) | 7.3 stable | v2 | **no** | trying the latest kernel |
+
+Every branch is released separately. Releases from `kernel-6.18-cgroup2` have `-cgroup2`
+at the end of their tag. 7.3 isn't a longterm kernel, so that branch only lasts until
+kernel.org drops 7.3, soon after 7.4 is out.
 
 `master` stays on 6.1 because the last Boot2Docker tools Parallels published
 (`19.0.0-54570`) don't build on newer kernels. kernel.org plans to support 6.1 until
@@ -111,7 +117,7 @@ docker-machine create --driver=parallels \
 ## Sharing files over NFS
 
 We share folders with NFS rather than Parallels shared folders. It doesn't depend on the
-Parallels kernel modules, so it works on both branches.
+Parallels kernel modules, so it works on every branch.
 
 The Mac is the NFS server and the VM mounts the folders at the same paths, so
 `docker run -v "$HOME/projects/foo:/app"` works as you'd expect. Set it up with:

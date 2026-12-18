@@ -1,8 +1,8 @@
 name: Update Kernel and Docker
 
 # Bumps LINUX_VERSION and DOCKER_VERSION/DOCKER_SHA256 on each release branch,
-# using that branch's own update.sh (so master stays on 6.1.x and kernel-6.18
-# on 6.18.x), commits the change, and dispatches ci.yml to build and release it.
+# using that branch's own update.sh (so each stays on its own kernel series),
+# commits the change, and dispatches ci.yml to build and release it.
 # Scheduled workflows only run from the default branch, so this file lives on master.
 
 permissions:
@@ -34,6 +34,8 @@ jobs:
         branch:
           - master
           - kernel-6.18
+          - kernel-6.18-cgroup2
+          - kernel-7.3
 
     steps:
 
