@@ -163,6 +163,7 @@ start() {
 					-out "$SERVERCSR"
 				extfile="$CERTDIR/extfile.cnf"
 				echo "subjectAltName = $altName" > "$extfile"
+				echo 'extendedKeyUsage = serverAuth' >> "$extfile"
 				openssl x509 \
 					-req \
 					-days 365 \
@@ -199,6 +200,10 @@ start() {
 					-extfile "$extfile"
 				rm "$extfile"
 			fi
+			# docker-machine writes the server key world-readable (https://docs.docker.com/engine/security/protect-access/)
+			for key in "$CAKEY" "$SERVERKEY" "$KEY"; do
+				[ ! -f "$key" ] || chmod 0400 "$key"
+			done
 			mkdir -p "$USERCFG"
 			chmod 700 "$USERCFG"
 			chown "$USERUIDGID" "$USERCFG"

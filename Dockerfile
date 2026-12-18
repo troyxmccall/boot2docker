@@ -516,14 +516,10 @@ RUN wget -O usr/local/bin/ctop "https://github.com/bcicen/ctop/releases/download
   chmod +x usr/local/bin/ctop
 
 # set up docker
-RUN mkdir -p etc/docker; \
-  { \
-    echo '{'; \
-    echo '    "features": {'; \
-    echo '        "buildkit": true'; \
-    echo '    }'; \
-    echo '}'; \
-  } > etc/docker/daemon.json
+COPY files/daemon.json ./etc/docker/
+
+# "/etc/init.d/docker" can't generate TLS certificates without an "openssl.cnf"
+RUN [ -s usr/local/etc/ssl/openssl.cnf ] || cp -v usr/local/etc/ssl/openssl.cnf.dist usr/local/etc/ssl/openssl.cnf
 
 # set up a few branding bits
 RUN { \
