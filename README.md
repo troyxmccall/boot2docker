@@ -10,7 +10,7 @@
 are not built into the kernel. `docker info` should report `Cgroup Version: 2`. Images
 that ship an old systemd (before v247 or so), old JVMs, or anything that reads
 v1 paths such as `/sys/fs/cgroup/memory/memory.limit_in_bytes` need updating, or should
-stay on `master`.
+stay on `master` or [`kernel-6.18`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18), which use v1.
 
 assuming your docker-machine name is `default` and you want to upgrade to `Docker version 24.0.7, build afdd53b`
 
