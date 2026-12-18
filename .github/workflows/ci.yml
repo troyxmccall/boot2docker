@@ -4,8 +4,8 @@ name: GitHub CI
 # dispatches) on a release branch also publish it as v<docker>-linux-<kernel>,
 # unless that version has already been released. kernel-6.18-cgroup2 adds "-cgroup2"
 # to the tag, because it shares its versions with kernel-6.18.
-# Branches with Parallels Tools that I can't redistribute (anything but
-# 19.0.0-54570) are source only: no ISO is built, uploaded or released.
+# Branches with any Parallels Tools version other than 19.0.0-54570
+# are source only: no ISO is built, uploaded or released.
 # Keep this file the same on all branches.
 
 permissions:
@@ -56,14 +56,14 @@ jobs:
           fi
           echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
 
-          # the last Parallels Tools published for Boot2Docker. Newer ones only come inside
-          # Parallels Desktop, and its license doesn't let me pass them on
+          # the last Parallels Tools published for Boot2Docker. I don't release ISOs
+          # with newer ones, which come inside Parallels Desktop
           parallels="$(sed -n 's/^ENV PARALLELS_VERSION=//p' Dockerfile)"
           shippable=false
           if [ "$parallels" = 19.0.0-54570 ]; then
             shippable=true
           else
-            echo "::notice::Source only: I can't redistribute Parallels Tools '$parallels', so no ISO is built"
+            echo "::notice::Source only: I don't release ISOs with Parallels Tools '$parallels', so none is built"
           fi
           echo "shippable=$shippable" | tee -a "$GITHUB_OUTPUT"
 
@@ -169,11 +169,11 @@ jobs:
 
           cat >> notes.md <<'EOF'
 
-          ### ISOs I can't release
+          ### Parallels Tools
 
-          This ISO includes Parallels Tools 19.0.0-54570, the last version Parallels published for Boot2Docker. I can't release ISOs with the current tools (26.x): they only come inside Parallels Desktop, and its license doesn't let me pass them on.
+          This ISO includes Parallels Tools 19.0.0-54570, the last version Parallels published for Boot2Docker. I don't release ISOs with the current tools (26.x) yet.
 
-          The source for those builds is in [`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26) and [`kernel-6.18-cgroup2-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2-parallels26). If you have a Parallels Desktop license, check its terms before building one, and don't publish the result. [What I run and what I can ship](https://github.com/troyxmccall/boot2docker#isos-i-cant-ship).
+          The source for builds with 26.x is in [`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26) and [`kernel-6.18-cgroup2-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2-parallels26). [What I ship and what I don't](https://github.com/troyxmccall/boot2docker#isos-i-dont-ship).
           EOF
 
           gh release create "$TAG" \
