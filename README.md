@@ -36,6 +36,14 @@ This matters because the 26.x tools don't need kernel modules, so shared folders
 - on 6.18 and 7.3, share files over [NFS](#sharing-files-over-nfs)
 - if you need Parallels shared folders, use the 6.1 ISO from `master`
 
+The source for those builds is public, without ISOs:
+
+- [`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26), which also has Docker security defaults and a clean container shutdown
+- [`kernel-6.18-cgroup2-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2-parallels26)
+
+The Dockerfiles there download the tools from Parallels; the tools aren't in this repo. CI
+doesn't build these branches, and the daily updates skip them.
+
 If you have a Parallels Desktop license, check its terms before building an ISO with your
 own copy of the tools, and don't publish the result. Please don't open pull requests that
 add these tools to a release.
