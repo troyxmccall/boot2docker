@@ -1,0 +1,14 @@
+{
+    "features": {
+        "buildkit": true
+    },
+    "icc": false,
+    "no-new-privileges": true,
+    "live-restore": true,
+    "userland-proxy": false,
+    "log-driver": "json-file",
+    "log-opts": {
+        "max-size": "10m",
+        "max-file": "3"
+    }
+}

@@ -31,6 +31,33 @@ because Parallels doesn't pass their group through. `chgrp staff` fixes that.
 `docker-machine` itself still looks for the old `prl_fs` module, so it skips mounting
 shares at their Mac paths. Use NFS if you need `docker run -v "$HOME/..."` to work.
 
+### Docker security defaults
+
+The ISO's `/etc/docker/daemon.json` ([`files/daemon.json`](files/daemon.json)) sets:
+
+| Setting | Effect |
+|---|---|
+| `icc: false` | containers on the default `bridge` can't reach each other. Compose and other user-defined networks still work |
+| `no-new-privileges: true` | `sudo`, `su` and other setuid programs can't gain root inside a container |
+| `live-restore: true` | containers keep running while `dockerd` restarts. It doesn't work with Swarm |
+| `userland-proxy: false` | published ports use iptables only, without a `docker-proxy` process each |
+| `log-opts` | at most 3 log files of 10 MB per container |
+
+`no-new-privileges` and the log limits only apply to new containers, so recreate existing
+ones to pick them up.
+
+`userns-remap` is off, because it breaks common setups: existing images, containers and
+volumes disappear from view, containers can't use `/var/run/docker.sock` (Traefik,
+Portainer) or write to NFS folders owned by your Mac user, and `--privileged` containers
+such as BuildKit need `--userns=host`. To turn it on for a new machine, add
+`EXTRA_ARGS="$EXTRA_ARGS --userns-remap=default"` to the end of
+`/var/lib/boot2docker/profile` and restart Docker.
+
+Remote access follows [Docker's guide](https://docs.docker.com/engine/security/protect-access/):
+port 2376 only accepts clients with a certificate from the machine's CA, and private keys
+in the VM are readable by root only. Don't set `DOCKER_TLS=no`, which opens port 2375 to
+anyone who can reach the VM. Anyone with `key.pem` has root on the VM, so guard it.
+
 ### Kernel support
 
 7.3 is a regular stable series, not a longterm one, so kernel.org stops updating it
