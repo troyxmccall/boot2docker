@@ -214,8 +214,7 @@ if ! update_vbox; then
   echo >&2 'Warning: keeping the existing VirtualBox version and SHA256; continuing other dependency updates.'
 fi
 
-# Keep the Parallels Boot2Docker tools pin in Dockerfile. The latest Desktop
-# release may not provide a Boot2Docker archive or support this kernel.
+# Keep the Parallels Desktop pin in Dockerfile; bump it to match the host.
 
 xenVersion="$(
   git ls-remote --tags 'https://github.com/xenserver/xe-guest-utilities' \
