@@ -1,257 +1,243 @@
 # boot2docker
 
-A maintained fork of [boot2docker](https://github.com/boot2docker/boot2docker), which
-was retired upstream. It's a small Tiny Core Linux ISO that runs Docker in a VM. I run
-it with `docker-machine` and Parallels Desktop on an Intel Mac.
+A small Linux ISO that runs Docker in a virtual machine, kept up to date.
 
-## What I run, ship and can't ship
+The [original boot2docker](https://github.com/boot2docker/boot2docker) was retired in 2020
+with Docker 19.03. This is my fork of it, with current Docker and Linux versions. I use it
+every day on an Intel Mac with Parallels Desktop and `docker-machine`.
 
-| | Kernel | cgroups | Parallels Tools | Where to get it |
-|---|---|---|---|---|
-| **What I run** | 7.3 | v2 | 26.5.0 | build it yourself from [`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26) |
-| **What I ship** | 6.1, 6.18 or 7.3 | v1 or v2 | 19.0.0 | [releases page](https://github.com/troyxmccall/boot2docker/releases) |
-| **What I can't ship** | any | any | 26.x | nowhere as an ISO, only as source |
+**[Download an ISO](https://github.com/troyxmccall/boot2docker/releases)** ·
+[Pick a version](#isos-i-ship) ·
+[Install it](#install) ·
+[What I run](#what-i-run) ·
+[What I don't ship](#isos-i-dont-ship)
 
-So the ISO on my own machine isn't one you can download. The closest release is
-`v<docker>-linux-7.3.x`.
+## The forks I use
 
-## What I run
+Three of the tools I rely on are no longer updated, so I keep my own forks. They're made
+to work together.
 
-My `default` machine runs an ISO I built from
-[`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26):
+| My fork | Forked from | What it does | Why I forked it |
+|---|---|---|---|
+| **[boot2docker](https://github.com/troyxmccall/boot2docker)** (this repo) | [boot2docker/boot2docker](https://github.com/boot2docker/boot2docker) | the ISO the VM boots from | the original stopped at Docker 19.03 |
+| **[docker-machine-parallels](https://github.com/troyxmccall/docker-machine-parallels)** | [Parallels/docker-machine-parallels](https://github.com/Parallels/docker-machine-parallels) | lets `docker-machine` control Parallels | the original can't create VMs on Parallels Desktop 26 |
+| **[docker-machine-nfs](https://github.com/troyxmccall/docker-machine-nfs)** | [adlogix/docker-machine-nfs](https://github.com/adlogix/docker-machine-nfs) | shares Mac folders with the VM | the original's mounts go stale on recent macOS |
 
-- Linux 7.3.9 with cgroup v2 only, and Docker 29.10.2
-- Parallels Tools 26.5.0, which match my Parallels Desktop and need no kernel modules
-- [Docker security defaults](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26#docker-security-defaults),
-  such as `no-new-privileges` and log size limits
-- a [shutdown](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26#shutdown) that gives
-  containers time to stop, so databases close cleanly
+`docker-machine` itself comes from
+[GitLab's fork](https://gitlab.com/gitlab-org/ci-cd/docker-machine), because
+[Docker's original](https://github.com/docker/machine) is archived too.
 
-The security defaults and the shutdown change aren't in the released ISOs yet. Nothing
-about them depends on Parallels, so that's only because I haven't released them.
-
-I share files over [NFS](#sharing-files-over-nfs), not Parallels shared folders. The rest
-of my hardware and settings are under [My setup](#my-setup).
+Homebrew installs the original Parallels driver and NFS script, not my forks. Each fork's
+README explains how to install it and remove the Homebrew copy.
 
 ## ISOs I ship
 
-Each branch has its own ISO on the [releases page](https://github.com/troyxmccall/boot2docker/releases).
-They all contain the same Docker version and differ in kernel and cgroup version.
+If you're not sure, use `master`. All four have the same Docker version. They differ in
+Linux kernel and in cgroups, the kernel feature Docker uses to limit containers.
 
-| Branch | Kernel | cgroups | Parallels shared folders | Release tag | Use it for |
-|---|---|---|---|---|---|
-| `master` | 6.1 LTS | v1 | yes | `v<docker>-linux-6.1.x` | everything, this is the default |
-| [`kernel-6.18`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18) | 6.18 LTS | v1 | **no** | `v<docker>-linux-6.18.x` | a newer kernel, with older containers |
-| [`kernel-6.18-cgroup2`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2) | 6.18 LTS | v2 | **no** | `v<docker>-linux-6.18.x-cgroup2` | a newer kernel and cgroup v2 |
-| [`kernel-7.3`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3) | 7.3 stable | v2 | **no** | `v<docker>-linux-7.3.x` | trying the latest kernel |
+| Branch | Kernel | cgroups | Parallels shared folders | Choose it if |
+|---|---|---|---|---|
+| **`master`** | 6.1 LTS | v1 | yes | you want the safe default |
+| [`kernel-6.18`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18) | 6.18 LTS | v1 | no, use NFS | you want a newer kernel but run older containers |
+| [`kernel-6.18-cgroup2`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2) | 6.18 LTS | v2 | no, use NFS | you want a newer kernel and cgroup v2 |
+| [`kernel-7.3`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3) | 7.3 | v2 | no, use NFS | you want to try the latest kernel |
 
-A daily job picks up new kernel and Docker versions on every branch, and a new ISO is
-released when the build passes. 7.3 isn't a longterm kernel, so that branch only lasts
-until kernel.org drops 7.3, soon after 7.4 is out.
+Releases are named after what's inside: `v29.10.2-linux-6.1.195` has Docker 29.10.2 and
+Linux 6.1.195. Names ending in `-cgroup2` come from the `kernel-6.18-cgroup2` branch.
 
-All of them include Parallels Tools `19.0.0-54570`, the last version Parallels published
-for Boot2Docker. Parallels Desktop lists these tools as outdated, which is expected.
+New Docker and kernel versions are checked for daily, and an ISO is released when its
+build passes. `kernel-7.3` is temporary: 7.3 isn't a long-term kernel, so that branch ends
+when kernel.org stops updating it.
 
-## ISOs I can't ship
+## ISOs I don't ship
 
-**I can't release an ISO with current Parallels Tools (26.x).** Parallels no longer
-publishes a Boot2Docker version of the tools. The current ones only come inside Parallels
-Desktop, and its license doesn't let me pass them on to other people. That also rules out
-attaching them to a release or a CI build.
+**I don't release ISOs with current Parallels Tools (26.x) yet.** Parallels stopped
+publishing a boot2docker version of its tools after 19.0.0, so that's what my ISOs have.
+Parallels Desktop lists it as outdated, which is expected.
 
-This matters because the 26.x tools don't need kernel modules, so shared folders work on
-6.18 and 7.3 with them. I've tested that, but only in my own builds. Without them:
+The difference matters for shared folders. The 19.0.0 tools need kernel modules that don't
+build on kernels newer than 6.1, and the 26.x tools don't need any.
 
-- on 6.18 and 7.3, share files over [NFS](#sharing-files-over-nfs)
-- if you need Parallels shared folders, use the 6.1 ISO from `master`
+You can see how I build with the 26.x tools in these branches. They have no ISO to
+download, and the Dockerfiles fetch the tools from Parallels:
 
-The source for those builds is public, without ISOs:
-
-- [`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26), which also has Docker security defaults and a clean container shutdown
+- [`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26), the one I run
 - [`kernel-6.18-cgroup2-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2-parallels26)
 
-The Dockerfiles there download the tools from Parallels; the tools aren't in this repo. CI
-doesn't build these branches, and the daily updates skip them.
+This page used to say the Parallels license doesn't allow sharing the newer tools. That was
+wrong: [it allows](https://www.parallels.com/about/legal/eula/) distributing Parallels Tools
+for use in Parallels virtual machines.
 
-If you have a Parallels Desktop license, check its terms before building an ISO with your
-own copy of the tools, and don't publish the result. Please don't open pull requests that
-add these tools to a release.
+## What I run
 
-## Choosing a branch
+My own machine runs an ISO that isn't on the releases page. I built it from
+[`kernel-7.3-parallels26`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26).
+The closest one you can download is the `kernel-7.3` release.
 
-`master` stays on 6.1 because the last Boot2Docker tools Parallels published
-(`19.0.0-54570`) don't build on newer kernels. kernel.org plans to support 6.1 until
-December 2027.
+| | What I run | `kernel-7.3` release |
+|---|---|---|
+| Kernel and cgroups | 7.3.9, v2 | the same |
+| Docker | 29.10.2 | the same |
+| Parallels Tools | 26.5.0 | 19.0.0 |
+| [Safer Docker defaults](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26#docker-security-defaults) | yes | not yet |
+| [Databases shut down cleanly with the VM](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3-parallels26#shutdown) | yes | not yet |
 
-To build another branch's ISO instead, for example 6.18:
+I share files over [NFS](#share-files-with-the-vm), not Parallels shared folders.
 
-```bash
-git switch kernel-6.18
-bash build.sh
-```
+<details>
+<summary>My hardware, versions and VM settings</summary>
 
-Only do this if you share files over NFS (see below). To go back, switch to `master` and
-build again.
-
-## Build and install
-
-`build.sh` builds the ISO, copies it into the `default` machine and restarts it, so any
-running containers will stop.
-
-```bash
-bash build.sh
-```
-
-It uses a builder called `local-buildkit`, set up to use Google Public DNS. Create it
-once, from a Docker context named `local-buildkit-context` that points at your Docker
-daemon:
-
-```bash
-docker buildx create --name local-buildkit --node local-buildkit0 --driver docker-container --buildkitd-config ./buildkitd.toml local-buildkit-context
-```
-
-Or download an ISO from the [releases page](https://github.com/troyxmccall/boot2docker/releases).
-
-## My setup
-
-This is what I build and run on. Other versions may work, but I don't test them.
-
-### Host
+This is all I test on. Other setups may work.
 
 | | |
 |---|---|
 | Mac | Mac Pro 5,1, Xeon W3690 (6 cores, 12 threads), 48 GB RAM |
 | macOS | Sequoia 15.8.4 |
+| Parallels Desktop | 26.5.0 (57613), Apple hypervisor |
 | Docker CLI / Buildx / Compose | 29.10.2 / 0.39.1 / 5.8.1, from Homebrew |
-| docker-machine | 0.16.2-gitlab.72, from Homebrew ([GitLab's fork](https://gitlab.com/gitlab-org/ci-cd/docker-machine)) |
-| Parallels driver | 2.0.1, built from [my fork](https://github.com/troyxmccall/docker-machine-parallels) |
-| docker-machine-nfs | run from a checkout of [my fork](https://github.com/troyxmccall/docker-machine-nfs) |
-
-The ISO is x86_64 only, and the Parallels driver doesn't support Apple Silicon.
-
-### Parallels
-
-| | |
-|---|---|
-| Parallels Desktop | 26.5.0 (57613). The driver needs the Pro or Business edition |
-| Hypervisor | Apple |
+| docker-machine | 0.16.2-gitlab.72, from Homebrew |
 | VM | all CPUs, 16 GB RAM, 120 GB disk, legacy BIOS, headless |
 | Network | Shared, virtio. The Mac is `10.211.55.2`, the VM is `10.211.55.3` |
 | Time sync | on, with time zone sync off |
-| Guest tools | 26.5.0-57613, from [my own build](#what-i-run). The released ISOs have 19.0.0-54570 |
 
-I also forward ports from the Mac to the VM in the Parallels Shared network settings.
-`localhost:5555` goes to Docker's port 2376, so this works from the Mac:
+I also forward `localhost:5555` on the Mac to Docker's port 2376 in the VM, in the Parallels
+Shared network settings. To use Docker that way:
 
 ```bash
 eval "$(docker-machine env default)"     # sets the TLS certificates
 export DOCKER_HOST=tcp://localhost:5555
 ```
 
-### Parallels driver
+</details>
 
-I use my own build of `docker-machine-driver-parallels`. It behaves the same as
-upstream 2.0.1, but is built with a current Go and newer dependencies. Install it as
-`/usr/local/bin/docker-machine-driver-parallels`, and check that Homebrew's
-`docker-machine-parallels` hasn't replaced it:
+## Install
 
-```bash
-go version -m /usr/local/bin/docker-machine-driver-parallels | head -3
-```
+You need:
 
-Mine shows a recent Go version and a `v2.0.0-2024...` module version.
+- an **Intel** Mac. The ISO is x86_64 only, so Apple Silicon won't work
+- Parallels Desktop **Pro or Business**
+- `docker-machine` from GitLab's fork (`brew install docker-machine`)
+- [my Parallels driver](https://github.com/troyxmccall/docker-machine-parallels#installation)
 
-> **Don't delete your `default` machine on Parallels 26.** Parallels 26.5 doesn't
-> accept the `boot2docker` VM type that the driver asks for, so `docker-machine create` fails with
-> `exit status 255`. Existing machines still start, stop and take new ISOs.
+### Create a new machine
 
-On a Parallels version that still has that VM type, create the machine with:
+This uses the latest `master` ISO. For another version, use its link from the
+[releases page](https://github.com/troyxmccall/boot2docker/releases).
 
 ```bash
 docker-machine create --driver=parallels \
   --parallels-cpu-count -1 \
   --parallels-memory 16384 \
   --parallels-disk-size 120000 \
-  --parallels-boot2docker-url https://github.com/troyxmccall/boot2docker/releases/download/v29.9.2/boot2docker.iso \
+  --parallels-boot2docker-url https://github.com/troyxmccall/boot2docker/releases/latest/download/boot2docker.iso \
   default
 ```
 
-## Sharing files over NFS
+If this fails with `exit status 255` on Parallels 26, you have the original driver rather
+than my fork.
 
-I share folders with NFS rather than Parallels shared folders. It doesn't depend on the
-Parallels kernel modules, so it works on every branch.
+### Update an existing machine
 
-The Mac is the NFS server and the VM mounts the folders at the same paths, so
-`docker run -v "$HOME/projects/foo:/app"` works as you'd expect. Set it up with:
+Your containers, images and volumes are on a separate disk, so they survive this. Running
+containers stop, so stop any databases with `docker stop` first.
+
+Download an ISO from the [releases page](https://github.com/troyxmccall/boot2docker/releases),
+then swap it in:
+
+```bash
+docker-machine stop default
+cd ~/.docker/machine/machines/default
+cp boot2docker.iso boot2docker.iso.bak
+cp ~/Downloads/boot2docker.iso boot2docker.iso
+docker-machine start default
+```
+
+To go back, do the same with `boot2docker.iso.bak`.
+
+## Share files with the VM
+
+I use NFS, which works with every ISO here. Your Mac folders show up in the VM at the same
+paths, so `docker run -v "$HOME/projects/foo:/app"` works as you'd expect.
+
+Get [my docker-machine-nfs fork](https://github.com/troyxmccall/docker-machine-nfs#install),
+then run:
 
 ```bash
 docker-machine start default
-~/projects/docker-machine-nfs/docker-machine-nfs.sh default \
-  --shared-folder="$HOME/projects" \
-  --keepalive-seconds=240 \
-  --force
+docker-machine-nfs default --shared-folder="$HOME/projects" --force
 ```
 
-It asks for your password, then:
+It asks for your password, sets up the share on the Mac, restarts the VM and checks that
+it worked. The folders are mounted again each time the VM starts. To check it yourself:
 
-1. adds the folders to `/etc/exports` on the Mac and restarts `nfsd`
-2. writes `/var/lib/boot2docker/bootlocal.sh` in the VM, which mounts them on every boot
-3. restarts the VM and checks the mounts
+```bash
+docker-machine ssh default 'mount | grep nfs'
+```
 
-Use my fork, not Homebrew's `docker-machine-nfs`. Mine adds the keepalive, which stops
-mounts going stale when idle on Sequoia.
-
-What ends up configured:
+<details>
+<summary>What it changes</summary>
 
 | | |
 |---|---|
-| `/etc/exports` | `"/System/Volumes/Data$HOME/projects" 10.211.55.3 -alldirs -mapall=<your uid>:<your gid>` |
-| `/etc/nfs.conf` | `nfs.server.mount.require_resv_port = 0`. The script doesn't set this for Parallels |
+| `/etc/exports` on the Mac | `"/System/Volumes/Data$HOME/projects" 10.211.55.3 -alldirs -mapall=<your uid>:<your gid>` |
+| `/var/lib/boot2docker/bootlocal.sh` in the VM | mounts the folders at every boot. It's overwritten each time you run the script |
 | Mount options | `noacl,async,nolock,tcp,nfsvers=3` |
 
-Check that it worked:
+I also have `nfs.server.mount.require_resv_port = 0` in `/etc/nfs.conf`. The script doesn't
+set that for Parallels.
 
-```bash
-docker-machine ssh default 'uname -r; mount | grep nfs'
-```
+</details>
 
 ### If something breaks
 
-- **Mounts are missing.** The export only allows the VM's IP. If that changed, run the
-  script again with `--force`.
-- **Mounts go stale.** Give `nfsd` Full Disk Access in System Settings > Privacy &
-  Security, then run `sudo nfsd restart`.
-- **Your own `bootlocal.sh` changes disappeared.** The script overwrites that file.
-- **Composer says "Could not delete ...".** BusyBox `rm`, which Alpine images use, skips
-  files when deleting over NFS. Run `apk add --no-cache coreutils` in the container first,
-  or delete `vendor` on the Mac. On 6.18
-  even folders with about 20 files can trigger it.
+| Problem | Fix |
+|---|---|
+| The folders are missing | The VM's IP address may have changed. Run the script again with `--force` |
+| The folders stop responding | Give `nfsd` Full Disk Access in System Settings > Privacy & Security, then run `sudo nfsd restart` |
+| My changes to `bootlocal.sh` are gone | The script overwrites that file. Add them again after running it |
+| Composer says "Could not delete ..." | Alpine's `rm` skips files over NFS. Run `apk add --no-cache coreutils` in the container, or delete `vendor` on the Mac |
 
-## Updating dependencies
+## Build your own ISO
 
-To update Docker within the major version configured in `update.sh`, without
-waiting for the kernel or guest-tools download servers:
+You only need this if you want to change something. `build.sh` builds the ISO, installs it
+in your `default` machine and **restarts that machine**, so running containers will stop.
+
+It needs a builder called `local-buildkit`, which uses Google's DNS servers. Create it once,
+from a Docker context named `local-buildkit-context` that points at your Docker:
 
 ```bash
-docker run -it --rm --dns 8.8.8.8 --dns 8.8.4.4 -v "$(pwd)":/workdir debian:trixie bash -c "apt-get update && apt-get install -y ca-certificates wget jq git && cd /workdir && bash update.sh --docker-only"
+docker buildx create --name local-buildkit --node local-buildkit0 --driver docker-container --buildkitd-config ./buildkitd.toml local-buildkit-context
 ```
 
-To update all dependencies:
+Then build:
+
+```bash
+bash build.sh
+```
+
+To build another version, switch branch first, for example `git switch kernel-6.18`.
+
+### Update the versions
+
+`update.sh` looks up new versions and writes them to the Dockerfile. It doesn't build
+anything or touch your VM. To update everything:
 
 ```bash
 docker run -it --rm --dns 8.8.8.8 --dns 8.8.4.4 -v "$(pwd)":/workdir debian:trixie bash -c "apt-get update && apt-get install -y ca-certificates wget jq git && cd /workdir && bash update.sh"
 ```
 
-These containers use Google Public DNS (`8.8.8.8` and `8.8.4.4`) for lookups.
+Add `--docker-only` after `update.sh` to update only Docker, or `--kernel-docker` for
+Docker and the kernel.
 
-The updater writes the Dockerfile after dependency lookups finish.
-VirtualBox metadata and Guest Additions downloads fall back to Oracle's download
-server if `download.virtualbox.org` is unavailable. If the updater cannot fetch
-valid VirtualBox metadata, it warns and keeps the existing VirtualBox version
-and checksum while updating the other dependencies. Other lookup failures abort
-the update without writing the Dockerfile.
-Download errors are printed with the failing command. Updating the Dockerfile
-does not change the running VM; `bash build.sh` builds the ISO and restarts
-the `default` machine with it.
+<details>
+<summary>What it will and won't update</summary>
 
-The updater stays on the 6.1 kernel series and leaves the Parallels tools version alone.
+- Docker stays within the major version set in `update.sh`.
+- The kernel stays on 6.1, because the Parallels 19.0.0 modules don't build on newer ones.
+  kernel.org plans to support 6.1 until December 2027.
+- Parallels Tools never change.
+- If VirtualBox's download site is down, it tries Oracle's other server, then keeps the
+  current VirtualBox version.
+- If any other lookup fails, it stops and leaves the Dockerfile as it was.
+
+</details>
