@@ -2,7 +2,8 @@
 > [`master`](https://github.com/troyxmccall/boot2docker/tree/master), which stays on 6.1.
 > Parallels shared folders don't work here, so only use this branch if you share files
 > over NFS. See the [`master` README](https://github.com/troyxmccall/boot2docker/blob/master/README.md)
-> for the full setup.
+> for the full setup. For cgroup v2, use
+> [`kernel-6.18-cgroup2`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2).
 
 assuming your docker-machine name is `default` and you want to upgrade to `Docker version 24.0.7, build afdd53b`
 
