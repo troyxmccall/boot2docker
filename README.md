@@ -1,93 +1,67 @@
-> **This is an optional branch with a 6.18 kernel and cgroup v2 only.** The main version is
-> [`master`](https://github.com/troyxmccall/boot2docker/tree/master), which stays on 6.1.
-> See the [`master` README](https://github.com/troyxmccall/boot2docker/blob/master/README.md)
-> for the full setup.
->
-> **Source only: I don't release an ISO from this branch yet.** It uses the Parallels Tools
-> from Parallels Desktop 26.5.
-> For a ready-made ISO, use a release from [`kernel-6.18-cgroup2`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2).
+# boot2docker with Linux 6.18 and cgroup v2
 
-### cgroup v2
+This is one version of [my boot2docker fork](https://github.com/troyxmccall/boot2docker#readme). **Start with the
+[main README](https://github.com/troyxmccall/boot2docker#readme)**: it compares the versions and covers installing, sharing files
+and the other forks I use.
 
-`/sys/fs/cgroup` is a single cgroup v2 mount, and the v1 cpuset and memory controllers
-are not built into the kernel. `docker info` should report `Cgroup Version: 2`. Images
-that ship an old systemd (before v247 or so), old JVMs, or anything that reads
-v1 paths such as `/sys/fs/cgroup/memory/memory.limit_in_bytes` need updating, or should
-stay on `master`.
+| | |
+|---|---|
+| Kernel | 6.18 LTS |
+| cgroups | v2 only |
+| Parallels Tools | 26.5.0 |
+| Parallels shared folders | yes, under `/mnt/psf` |
+| Download | none, this branch is source only |
 
-### Parallels Tools
+I don't release an ISO from
+this branch. For one you can download, see [`kernel-6.18-cgroup2`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18-cgroup2).
 
-This branch uses the Linux tools from Parallels Desktop 26.5, taken from the public
-Desktop download, instead of the old Boot2Docker archive (19.0.0). They need no kernel
-modules, so they don't tie me to a kernel version. I only run them on Parallels 26.
+## Should you use it?
 
-`prltoolsd` mounts the VM's shared folders under `/mnt/psf/<name>`. New Parallels
-VMs also share iCloud, Dropbox and mounted volumes by default, with write access. Turn
-that off unless you want containers to be able to reach them:
+Use it if you want a newer long-term kernel and cgroup v2. If some of your containers need
+cgroup v1, use [`kernel-6.18`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18).
+
+## cgroup v2
+
+cgroups are how Linux limits what containers can use. Most current images work with v2.
+These may not:
+
+- images with an old systemd (before about v247)
+- old Java versions
+- anything that reads v1 paths, such as `/sys/fs/cgroup/memory/memory.limit_in_bytes`
+
+Update those images, or use [`master`](https://github.com/troyxmccall/boot2docker) or [`kernel-6.18`](https://github.com/troyxmccall/boot2docker/tree/kernel-6.18). To
+check what you have, run `docker info | grep -i cgroup`.
+
+## Parallels Tools
+
+This branch has the unmodified Linux tools from Parallels Desktop 26.5. They don't need kernel
+modules, so they work with any kernel here. I've only tested them on Parallels Desktop 26.5.
+
+Folders you share in the VM's settings show up under `/mnt/psf/<name>`, not at their Mac
+paths. `docker-machine` doesn't know about that and still prints "Shared folder ... is
+unavailable". For `docker run -v "$HOME/..."` to work, use
+[NFS](https://github.com/troyxmccall/boot2docker#share-files-with-the-vm).
+
+New Parallels VMs also share iCloud, Dropbox and connected drives, and containers could
+write to them. To turn that off:
 
 ```bash
 prlctl set <vm> --shared-cloud off --smart-mount off
 ```
 
-Folders whose Mac group isn't `staff` (`wheel`, for example) may be read-only in the VM,
-because Parallels doesn't pass their group through. `chgrp staff` fixes that.
+If a shared folder is read-only in the VM, check its group on the Mac. Folders that don't
+belong to `staff` can be read-only, and `chgrp staff <folder>` fixes that.
 
-`docker-machine` itself still looks for the old `prl_fs` module, so it skips mounting
-shares at their Mac paths. Use NFS if you need `docker run -v "$HOME/..."` to work.
-
-assuming your docker-machine name is `default` and you want to upgrade to `Docker version 24.0.7, build afdd53b`
-
+## Build it yourself
 
 ```bash
-sh build.sh
+git switch kernel-6.18-cgroup2-parallels26
+bash build.sh
 ```
 
-The build script uses the `local-buildkit` builder. Configure it to use Google
-Public DNS for build steps (use the Docker context connected to your build daemon):
+This installs the ISO in your `default` machine and **restarts it**. Set up the builder
+first, as described in the [main README](https://github.com/troyxmccall/boot2docker#build-your-own-iso).
 
-```bash
-docker buildx create --name local-buildkit --node local-buildkit0 --driver docker-container --buildkitd-config ./buildkitd.toml local-buildkit-context
-```
-
-
-or grab the pre-built v24.0.7 iso here: https://github.com/troyxmccall/boot2docker/releases/download/v24.0.7/boot2docker.iso
-
-----
-
-on macOS I typically run something like:
-
-```bash
-docker-machine create --driver=parallels --parallels-disk-size 40000 --parallels-cpu-count -1 --parallels-memory 16384 --parallels-boot2docker-url https://github.com/troyxmccall/boot2docker/releases/download/v24.0.7/boot2docker.iso default
-```
-
-----
-
-### updating deps (in the Dockerfile)
-
-To update Docker within the major version configured in `update.sh`, without
-waiting for the kernel or guest-tools download servers:
-
-```bash
-docker run -it --rm --dns 8.8.8.8 --dns 8.8.4.4 -v "$(pwd)":/workdir debian:trixie bash -c "apt-get update && apt-get install -y ca-certificates wget jq git && cd /workdir && bash update.sh --docker-only"
-```
-
-To update all dependencies:
-
-```bash
-docker run -it --rm --dns 8.8.8.8 --dns 8.8.4.4 -v "$(pwd)":/workdir debian:trixie bash -c "apt-get update && apt-get install -y ca-certificates wget jq git && cd /workdir && bash update.sh"
-```
-
-These containers use Google Public DNS (`8.8.8.8` and `8.8.4.4`) for lookups.
-
-The updater writes the Dockerfile after dependency lookups finish.
-VirtualBox metadata and Guest Additions downloads fall back to Oracle's download
-server if `download.virtualbox.org` is unavailable. If the updater cannot fetch
-valid VirtualBox metadata, it warns and keeps the existing VirtualBox version
-and checksum while updating the other dependencies. Other lookup failures abort
-the update without writing the Dockerfile.
-Download errors are printed with the failing command. Updating the Dockerfile
-does not change the running VM; `bash build.sh` builds the ISO and restarts
-the `default` machine with it.
-
-Linux follows the 6.18 longterm series. The updater doesn't touch the Parallels version or
-checksum; change both in the Dockerfile when you update Parallels Desktop.
+`update.sh` keeps this branch on 6.18. To follow another kernel series, change `kernelBase`
+in that file. It never changes the Parallels version. Change that and its checksum in the
+Dockerfile.

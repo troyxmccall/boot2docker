@@ -1,67 +1,69 @@
 # FAQ
 
-## I've just installed a new Boot2Docker and I get `client and server don't have the same version`
+For installing, updating and sharing files, see the [README](https://github.com/troyxmccall/boot2docker#readme).
 
-There's a good chance that your Boot2Docker virtual machine existed before you
-upgraded your Docker client.
-
-## How can I solve my problems with SSH?
-
-If `ssh` complains about the keys:
-
-```
-$ ssh-keygen -R '[localhost]:2022'
-```
-
-## Login as root
-
-Run `sudo -s` as the docker user.
-
-## What is the Boot2Docker distribution based on?
-
-It is based on a stripped down [Tiny Core Linux](http://tinycorelinux.net).
-
-## Persistent partition choice
-
-Boot2Docker will first try to mount a partition labeled `boot2docker-data`, if
-that doesn't exist, it will pick the first `ext4` partition listed by `blkid`.
-
-## Local Customisation (with persistent partition)
-
-Changes outside of the `/var/lib/docker` and `/var/lib/boot2docker` directories
-will be lost after powering down or restarting the boot2docker VM. However, if
-you have a persistence partition (created automatically by `boot2docker init`),
-you can make customisations that are run at the end of boot initialisation by
-creating a script at `/var/lib/boot2docker/bootlocal.sh`.
-
-From Boot2Docker version 1.6.0, you can also specify steps that are run before
-the Docker daemon is started, using `/var/lib/boot2docker/bootsync.sh`.
-
-You can also set variables that will be used during the boot initialisation (after
-the automount) by setting them in `/var/lib/boot2docker/profile`
-
-For example, to download `pipework`, install its pre-requisites (which you can
-download using `tce-load -w package.tcz`), and then start a container:
+## How do I get into the VM?
 
 ```bash
-#!/bin/sh
-
-if [ ! -e /var/lib/boot2docker/pipework ]; then
-        curl -o /var/lib/boot2docker/pipework https://raw.github.com/jpetazzo/pipework/master/pipework
-        chmod 777 /var/lib/boot2docker/pipework
-fi
-
-#need ftp://ftp.nl.netbsd.org/vol/2/metalab/distributions/tinycorelinux/4.x/x86/tcz/bridge-utils.tcz
-#and iproute2 (and its friends)
-su - docker -c "tce-load -i /var/lib/boot2docker/*.tcz"
-
-#start my management container if its not already there
-docker run -d -v /var/run/docker.sock:/var/run/docker.sock $(which docker):$(which docker)  -name dom0 svens-dom0
+docker-machine ssh default
 ```
 
-Or, if you need to tell the Docker daemon to use a specific DNS server, add the
-following to `/var/lib/boot2docker/profile`:
+To become root in there, run `sudo -s`.
+
+## What's kept when the VM restarts?
+
+Only these two folders, which are on the VM's disk:
+
+- `/var/lib/docker`: your images, containers and volumes
+- `/var/lib/boot2docker`: settings, certificates and startup scripts
+
+Everything else is loaded fresh from the ISO at every boot, so edits to files such as
+`/etc/docker/daemon.json` are lost.
+
+## How do I change Docker's settings for good?
+
+Add them to `/var/lib/boot2docker/profile`. For example, to use another DNS server for
+containers:
 
 ```bash
 EXTRA_ARGS="$EXTRA_ARGS --dns 192.168.1.2"
 ```
+
+Then restart Docker with `sudo /etc/init.d/docker restart`. A setting that's already in
+`/etc/docker/daemon.json` can't also go here: Docker won't start if it finds it in both.
+
+## How do I run something at every boot?
+
+Put it in one of these scripts in `/var/lib/boot2docker`:
+
+| Script | Runs |
+|---|---|
+| `bootsync.sh` | before Docker starts. The boot waits for it to finish |
+| `bootlocal.sh` | at the end of the boot |
+
+[docker-machine-nfs](https://github.com/troyxmccall/docker-machine-nfs) writes its own
+`bootlocal.sh` and replaces yours each time you run it.
+
+## Docker says my client is too old or too new
+
+The Docker command on your Mac and the one in the VM are too far apart. Update both: the
+Mac with `brew upgrade docker`, and the VM with a
+[newer ISO](https://github.com/troyxmccall/boot2docker#update-an-existing-machine). To compare them, run `docker version`.
+
+## SSH complains about the host key
+
+The VM has a new key, usually because you recreated it. Remove the old one with the address
+from `docker-machine ip default`:
+
+```bash
+ssh-keygen -R "$(docker-machine ip default)"
+```
+
+## Which disk does it use?
+
+It looks for a partition labelled `boot2docker-data`. If there isn't one, it sets up the
+first empty, unpartitioned disk it finds.
+
+## What is it based on?
+
+[Tiny Core Linux](http://tinycorelinux.net), a very small Linux that runs from memory.
