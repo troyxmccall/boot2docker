@@ -44,6 +44,8 @@ Linux kernel and in cgroups, the kernel feature Docker uses to limit containers.
 
 Releases are named after what's inside: `v29.10.2-linux-6.1.195` has Docker 29.10.2 and
 Linux 6.1.195. Names ending in `-cgroup2` come from the `kernel-6.18-cgroup2` branch.
+`-r2` at the end means I rebuilt the same versions with other fixes, so take that one over the
+release without it.
 
 New Docker and kernel versions are checked for daily, and an ISO is released when its
 build passes. `kernel-7.3` is temporary: 7.3 isn't a long-term kernel, so that branch ends
