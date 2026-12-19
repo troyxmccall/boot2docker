@@ -160,13 +160,26 @@ jobs:
               echo
               echo "Uses $cgroup"
               echo
-              cat dist/notes.md
             } > notes.md
           else
-            cp dist/notes.md notes.md
+            : > notes.md
           fi
 
+          # the defaults in files/daemon.json that can surprise people
           {
+            echo '### Check before you update'
+            echo
+            echo 'These are new if your current ISO is older than the `-r2` releases from 18 December 2026:'
+            echo
+            echo "- **Containers on Docker's default \`bridge\` network can't reach each other.** Compose and other networks you create still work."
+            echo "- **\`sudo\`, \`su\` and similar programs can't gain root inside new containers.** Set \`user:\` on the container instead."
+            echo "- **Don't update a VM that runs Docker Swarm** unless you first turn off \`live-restore\`. The two don't work together."
+            echo
+            echo "[All the defaults and how they work](https://github.com/$GH_REPO#docker-security-defaults). Running containers stop when you swap the ISO, so stop any databases with \`docker stop\` first."
+            echo
+            echo "### What's inside"
+            echo
+            cat dist/notes.md
             echo
             echo '### Parallels Tools'
             echo
