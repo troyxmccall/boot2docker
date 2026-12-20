@@ -88,8 +88,10 @@ Restart policies still apply at the next boot.
 
 ## Hyper-V Dynamic Memory
 
-On Hyper-V, the VM can give unused memory back to Windows and take more when it needs it.
-I can't test this myself, because I don't have a Hyper-V host.
+On Hyper-V, the VM takes more memory from Windows when it needs it, and is meant to give
+unused memory back. [@patrickcjh](https://github.com/patrickcjh) confirmed that it grows on
+Windows Server 2016 ([issue 6](https://github.com/troyxmccall/boot2docker/issues/6)). Nobody
+has confirmed yet that memory goes back. I don't have a Hyper-V host to test it myself.
 
 ## Build it yourself
 
