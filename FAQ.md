@@ -31,6 +31,8 @@ EXTRA_ARGS="$EXTRA_ARGS --dns 192.168.1.2"
 
 Then restart Docker with `sudo /etc/init.d/docker restart`. A setting that's already in
 `/etc/docker/daemon.json` can't also go here: Docker won't start if it finds it in both.
+That mostly matters for the [hardened ISO](https://github.com/troyxmccall/boot2docker#normal-or-hardened), which
+sets several. To undo one of those, use the normal ISO and add the others here.
 
 ## How do I run something at every boot?
 
