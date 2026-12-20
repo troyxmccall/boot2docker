@@ -511,6 +511,8 @@ RUN wget -O usr/local/bin/ctop "https://github.com/bcicen/ctop/releases/download
 
 # set up docker
 COPY files/daemon.json ./etc/docker/
+# make-b2d-iso.sh puts this one in the hardened ISO instead
+COPY files/daemon-hardened.json /tmp/
 
 # "/etc/init.d/docker" can't generate TLS certificates without an "openssl.cnf"
 RUN [ -s usr/local/etc/ssl/openssl.cnf ] || cp -v usr/local/etc/ssl/openssl.cnf.dist usr/local/etc/ssl/openssl.cnf
@@ -625,6 +627,6 @@ COPY files/bootsync.sh ./opt/
 
 COPY files/make-b2d-iso.sh /usr/local/bin/
 RUN time make-b2d-iso.sh; \
-  du -hs /tmp/boot2docker.iso
+  du -hs /tmp/boot2docker.iso /tmp/boot2docker-hardened.iso
 
 CMD ["sh", "-c", "[ -t 1 ] && exec bash || exec cat /tmp/boot2docker.iso"]

@@ -10,7 +10,7 @@ every day on an Intel Mac with Parallels Desktop and `docker-machine`.
 [Pick a version](#isos-i-ship) ·
 [Install it](#install) ·
 [What I run](#what-i-run) ·
-[Security defaults](#docker-security-defaults)
+[Normal or hardened](#normal-or-hardened)
 
 ## The forks I use
 
@@ -32,7 +32,10 @@ README explains how to install it and remove the Homebrew copy.
 
 ## ISOs I ship
 
-If you're not sure, use `master`. All four have the same Docker version. They differ in
+If you're not sure, use `boot2docker.iso` from `master`. Each version also comes as
+`boot2docker-hardened.iso`, with [stricter Docker settings](#normal-or-hardened).
+
+All four have the same Docker version. They differ in
 Linux kernel and in cgroups, the kernel feature Docker uses to limit containers.
 
 | Branch | Kernel | cgroups | Parallels shared folders | Choose it if |
@@ -68,7 +71,7 @@ Shared folders work in all of them, but not the same way:
 ## What I run
 
 My own machine runs Linux 7.3 with cgroup v2, the same as the
-[`kernel-7.3`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3) release.
+[`kernel-7.3`](https://github.com/troyxmccall/boot2docker/tree/kernel-7.3) release, with the hardened settings.
 
 I share files over [NFS](#share-files-with-the-vm), not Parallels shared folders.
 
@@ -109,7 +112,8 @@ You need:
 
 ### Create a new machine
 
-This uses the latest `master` ISO. For another version, use its link from the
+This uses the latest normal ISO from `master`. For the hardened one, change the end of the
+link to `boot2docker-hardened.iso`. For another version, use its link from the
 [releases page](https://github.com/troyxmccall/boot2docker/releases).
 
 ```bash
@@ -130,7 +134,8 @@ Your containers, images and volumes are on a separate disk, so they survive this
 containers stop, so stop any databases with `docker stop` first.
 
 Download an ISO from the [releases page](https://github.com/troyxmccall/boot2docker/releases),
-then swap it in:
+then swap it in. For the hardened one, use `~/Downloads/boot2docker-hardened.iso` in the
+second `cp`, but keep the name `boot2docker.iso` in the machine's folder:
 
 ```bash
 docker-machine stop default
@@ -185,29 +190,43 @@ set that for Parallels.
 | My changes to `bootlocal.sh` are gone | The script overwrites that file. Add them again after running it |
 | Composer says "Could not delete ..." | Alpine's `rm` skips files over NFS. Run `apk add --no-cache coreutils` in the container, or delete `vendor` on the Mac |
 
-## Docker security defaults
+<a name="docker-security-defaults"></a>
+## Normal or hardened
 
-The ISO's `/etc/docker/daemon.json` ([`files/daemon.json`](files/daemon.json)) sets:
+Every release has two ISOs. They're built together and differ only in Docker's settings:
+
+| ISO | Docker settings | Choose it if |
+|---|---|---|
+| **`boot2docker.iso`** | Docker's normal ones ([`files/daemon.json`](files/daemon.json)) | you're not sure, or you use Docker Swarm |
+| **`boot2docker-hardened.iso`** | the stricter ones below ([`files/daemon-hardened.json`](files/daemon-hardened.json)) | you want to limit what a container can do |
+
+The hardened ISO sets:
 
 | Setting | Effect |
 |---|---|
 | `icc: false` | containers on the default `bridge` can't reach each other. Compose and other user-defined networks still work |
 | `no-new-privileges: true` | `sudo`, `su` and other setuid programs can't gain root inside a container |
-| `live-restore: true` | containers keep running while `dockerd` restarts. It doesn't work with Swarm |
+| `live-restore: true` | containers keep running while `dockerd` restarts. Docker Swarm doesn't work with it |
 | `userland-proxy: false` | published ports use iptables only, without a `docker-proxy` process each |
 | `log-opts` | at most 3 log files of 10 MB per container |
 
-`no-new-privileges` and the log limits only apply to new containers, so recreate existing
-ones to pick them up.
+You can switch at any time by swapping the ISO. `no-new-privileges` and the log limits are
+fixed when a container is created, so recreate existing containers after switching. To see
+which one a VM runs, look for `VARIANT` in its `/etc/os-release`. The normal ISO has none.
 
-`userns-remap` is off, because it breaks common setups: existing images, containers and
-volumes disappear from view, containers can't use `/var/run/docker.sock` (Traefik,
+Older releases only have `boot2docker.iso`. It has the hardened settings in 6.1.196, 6.18.69
+and 7.3.10, and in the `-r2` releases of 6.1.195, 6.18.68 and 7.3.9.
+
+`userns-remap` is off in both, because it breaks common setups: existing images, containers
+and volumes disappear from view, containers can't use `/var/run/docker.sock` (Traefik,
 Portainer) or write to NFS folders owned by your Mac user, and `--privileged` containers
 such as BuildKit need `--userns=host`. To turn it on for a new machine, add
 `EXTRA_ARGS="$EXTRA_ARGS --userns-remap=default"` to the end of
 `/var/lib/boot2docker/profile` and restart Docker.
 
-Remote access follows [Docker's guide](https://docs.docker.com/engine/security/protect-access/):
+## Remote access
+
+Both ISOs follow [Docker's guide](https://docs.docker.com/engine/security/protect-access/):
 port 2376 only accepts clients with a certificate from the machine's CA, and private keys
 in the VM are readable by root only. Don't set `DOCKER_TLS=no`, which opens port 2375 to
 anyone who can reach the VM. Anyone with `key.pem` has root on the VM, so guard it.
@@ -227,8 +246,9 @@ I can't test this myself, because I don't have a Hyper-V host.
 
 ## Build your own ISO
 
-You only need this if you want to change something. `build.sh` builds the ISO, installs it
-in your `default` machine and **restarts that machine**, so running containers will stop.
+You only need this if you want to change something. `build.sh` builds both ISOs, installs
+the normal one in your `default` machine and **restarts that machine**, so running
+containers will stop.
 
 It needs a builder called `local-buildkit`, which uses Google's DNS servers. Create it once,
 from a Docker context named `local-buildkit-context` that points at your Docker:
@@ -242,6 +262,8 @@ Then build:
 ```bash
 bash build.sh
 ```
+
+To install the hardened one instead, run `bash build.sh --hardened`.
 
 To build another version, switch branch first, for example `git switch kernel-6.18`.
 
