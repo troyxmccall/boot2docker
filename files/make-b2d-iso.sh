@@ -1,33 +1,47 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-find -not -name '*.tcz' \
-	| cpio --create --format newc --dot \
-	| xz -9 --format=lzma --verbose --verbose --threads=0 --extreme \
-	> /tmp/iso/boot/initrd.img
+# make_iso NAME: pack the current directory into /tmp/NAME
+make_iso() {
+	find -not -name '*.tcz' \
+		| cpio --create --format newc --dot \
+		| xz -9 --format=lzma --verbose --verbose --threads=0 --extreme \
+		> /tmp/iso/boot/initrd.img
 
-# volume label (https://github.com/boot2docker/boot2docker/issues/1347)
-volumeLabel="b2d-v$DOCKER_VERSION"
+	# volume label (https://github.com/boot2docker/boot2docker/issues/1347)
+	volumeLabel="b2d-v$DOCKER_VERSION"
 
-xorriso \
-	-as mkisofs -o /tmp/boot2docker.iso \
-	-A 'Boot2Docker' \
-	-V "$volumeLabel" \
-	-isohybrid-mbr /tmp/isohdpfx.bin \
-	-b isolinux/isolinux.bin \
-	-c isolinux/boot.cat \
-	-no-emul-boot \
-	-boot-load-size 4 \
-	-boot-info-table \
-	/tmp/iso
+	xorriso \
+		-as mkisofs -o "/tmp/$1" \
+		-A 'Boot2Docker' \
+		-V "$volumeLabel" \
+		-isohybrid-mbr /tmp/isohdpfx.bin \
+		-b isolinux/isolinux.bin \
+		-c isolinux/boot.cat \
+		-no-emul-boot \
+		-boot-load-size 4 \
+		-boot-info-table \
+		/tmp/iso
+}
+
+make_iso boot2docker.iso
+
+# the hardened ISO is the same, except for Docker's settings
+mv etc/docker/daemon.json /tmp/daemon-normal.json
+cp etc/os-release /tmp/os-release-normal
+cp /tmp/daemon-hardened.json etc/docker/daemon.json
+{ echo 'VARIANT="Hardened"'; echo 'VARIANT_ID=hardened'; } >> etc/os-release
+make_iso boot2docker-hardened.iso
+mv /tmp/daemon-normal.json etc/docker/daemon.json
+mv /tmp/os-release-normal etc/os-release
 
 mkdir -p /tmp/stats
 (
 	cd /tmp
 	echo '```console'
 	for cmd in sha512sum sha256sum sha1sum md5sum; do
-		echo "\$ $cmd boot2docker.iso"
-		"$cmd" boot2docker.iso
+		echo "\$ $cmd boot2docker.iso boot2docker-hardened.iso"
+		"$cmd" boot2docker.iso boot2docker-hardened.iso
 	done
 	echo '```'
 ) | tee /tmp/stats/sums.md
