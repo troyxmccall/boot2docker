@@ -49,29 +49,42 @@ prlctl set <vm> --shared-cloud off --smart-mount off
 If a shared folder is read-only in the VM, check its group on the Mac. Folders that don't
 belong to `staff` can be read-only, and `chgrp staff <folder>` fixes that.
 
-## Docker security defaults
+## Normal or hardened
 
-The ISO's `/etc/docker/daemon.json` ([`files/daemon.json`](files/daemon.json)) sets:
+Every release has two ISOs. They're built together and differ only in Docker's settings:
+
+| ISO | Docker settings | Choose it if |
+|---|---|---|
+| **`boot2docker.iso`** | Docker's normal ones ([`files/daemon.json`](files/daemon.json)) | you're not sure, or you use Docker Swarm |
+| **`boot2docker-hardened.iso`** | the stricter ones below ([`files/daemon-hardened.json`](files/daemon-hardened.json)) | you want to limit what a container can do |
+
+The hardened ISO sets:
 
 | Setting | Effect |
 |---|---|
 | `icc: false` | containers on the default `bridge` can't reach each other. Compose and other user-defined networks still work |
 | `no-new-privileges: true` | `sudo`, `su` and other setuid programs can't gain root inside a container |
-| `live-restore: true` | containers keep running while `dockerd` restarts. It doesn't work with Swarm |
+| `live-restore: true` | containers keep running while `dockerd` restarts. Docker Swarm doesn't work with it |
 | `userland-proxy: false` | published ports use iptables only, without a `docker-proxy` process each |
 | `log-opts` | at most 3 log files of 10 MB per container |
 
-`no-new-privileges` and the log limits only apply to new containers, so recreate existing
-ones to pick them up.
+You can switch at any time by swapping the ISO. `no-new-privileges` and the log limits are
+fixed when a container is created, so recreate existing containers after switching. To see
+which one a VM runs, look for `VARIANT` in its `/etc/os-release`. The normal ISO has none.
 
-`userns-remap` is off, because it breaks common setups: existing images, containers and
-volumes disappear from view, containers can't use `/var/run/docker.sock` (Traefik,
+Older releases only have `boot2docker.iso`. It has the hardened settings in 6.1.196, 6.18.69
+and 7.3.10, and in the `-r2` releases of 6.1.195, 6.18.68 and 7.3.9.
+
+`userns-remap` is off in both, because it breaks common setups: existing images, containers
+and volumes disappear from view, containers can't use `/var/run/docker.sock` (Traefik,
 Portainer) or write to NFS folders owned by your Mac user, and `--privileged` containers
 such as BuildKit need `--userns=host`. To turn it on for a new machine, add
 `EXTRA_ARGS="$EXTRA_ARGS --userns-remap=default"` to the end of
 `/var/lib/boot2docker/profile` and restart Docker.
 
-Remote access follows [Docker's guide](https://docs.docker.com/engine/security/protect-access/):
+## Remote access
+
+Both ISOs follow [Docker's guide](https://docs.docker.com/engine/security/protect-access/):
 port 2376 only accepts clients with a certificate from the machine's CA, and private keys
 in the VM are readable by root only. Don't set `DOCKER_TLS=no`, which opens port 2375 to
 anyone who can reach the VM. Anyone with `key.pem` has root on the VM, so guard it.
@@ -96,7 +109,8 @@ git switch kernel-6.18-cgroup2
 bash build.sh
 ```
 
-This installs the ISO in your `default` machine and **restarts it**. Set up the builder
+This builds both ISOs, installs the normal one in your `default` machine and **restarts
+it**. Add `--hardened` to install the hardened one instead. Set up the builder
 first, as described in the [main README](https://github.com/troyxmccall/boot2docker#build-your-own-iso).
 
 `update.sh` keeps this branch on 6.18. To follow another kernel series, change `kernelBase`

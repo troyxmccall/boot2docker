@@ -85,11 +85,14 @@ jobs:
           set -Eeuo pipefail -x
           docker build -t boot2docker/boot2docker .
           mkdir dist
-          docker run --rm boot2docker/boot2docker > dist/boot2docker.iso
+          for iso in boot2docker.iso boot2docker-hardened.iso; do
+            docker run --rm boot2docker/boot2docker cat "/tmp/$iso" > "dist/$iso"
+            (cd dist && sha256sum "$iso" > "$iso.sha256")
+          done
           docker run --rm boot2docker/boot2docker cat /tmp/stats/state.md /tmp/stats/sums.md > dist/notes.md
-          (cd dist && sha256sum boot2docker.iso > boot2docker.iso.sha256)
-          # the checksum recorded during the build must match the file I publish
-          grep -qF "$(cut -d' ' -f1 dist/boot2docker.iso.sha256)" dist/notes.md
+          # the checksums recorded during the build must match the files I publish
+          grep -qxF "$(cat dist/boot2docker.iso.sha256)" dist/notes.md
+          grep -qxF "$(cat dist/boot2docker-hardened.iso.sha256)" dist/notes.md
 
       - name: '"ls"'
         if: steps.version.outputs.shippable == 'true'
@@ -165,17 +168,20 @@ jobs:
             : > notes.md
           fi
 
-          # the defaults in files/daemon.json that can surprise people
           {
-            echo '### Check before you update'
+            echo '### Which ISO?'
             echo
-            echo 'These are new if your current ISO is older than the `-r2` releases from 18 December 2026:'
+            echo "- **\`boot2docker.iso\`** has Docker's normal settings. Take this one if you're not sure."
+            echo "- **\`boot2docker-hardened.iso\`** is the same, with stricter Docker settings:"
+            echo "  - containers on the default \`bridge\` network can't reach each other. Compose and other networks you create still work"
+            echo "  - \`sudo\`, \`su\` and similar programs can't gain root inside new containers"
+            echo "  - Docker Swarm doesn't work, because containers keep running while Docker restarts"
             echo
-            echo "- **Containers on Docker's default \`bridge\` network can't reach each other.** Compose and other networks you create still work."
-            echo "- **\`sudo\`, \`su\` and similar programs can't gain root inside new containers.** Set \`user:\` on the container instead."
-            echo "- **Don't update a VM that runs Docker Swarm** unless you first turn off \`live-restore\`. The two don't work together."
+            echo "[Compare the two](https://github.com/$GH_REPO#normal-or-hardened). You can switch at any time by swapping the ISO."
             echo
-            echo "[All the defaults and how they work](https://github.com/$GH_REPO#docker-security-defaults). Running containers stop when you swap the ISO, so stop any databases with \`docker stop\` first."
+            echo "**Updating from a release of 18 or 19 December 2026?** If it had no \`boot2docker-hardened.iso\`, its \`boot2docker.iso\` may already have the stricter settings. To keep them, take \`boot2docker-hardened.iso\` now."
+            echo
+            echo "Running containers stop when you swap the ISO, so stop any databases with \`docker stop\` first."
             echo
             echo "### What's inside"
             echo
@@ -194,6 +200,8 @@ jobs:
           gh release create "$TAG" \
             dist/boot2docker.iso \
             dist/boot2docker.iso.sha256 \
+            dist/boot2docker-hardened.iso \
+            dist/boot2docker-hardened.iso.sha256 \
             --target "$GITHUB_SHA" \
             --title "$TAG" \
             --notes-file notes.md \
