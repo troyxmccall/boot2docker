@@ -133,9 +133,21 @@ than my fork.
 Your containers, images and volumes are on a separate disk, so they survive this. Running
 containers stop, so stop any databases with `docker stop` first.
 
-Download an ISO from the [releases page](https://github.com/troyxmccall/boot2docker/releases),
-then swap it in. For the hardened one, use `~/Downloads/boot2docker-hardened.iso` in the
-second `cp`, but keep the name `boot2docker.iso` in the machine's folder:
+[`get-iso.sh`](get-iso.sh) lists the newest ISOs and installs the one you pick. It needs `jq`,
+which comes with macOS 15. In a copy of this repo, run:
+
+```bash
+bash get-iso.sh
+```
+
+It checks the download, asks before it restarts the VM, and tells you how to go back.
+`--all` also lists older releases, `--machine NAME` picks another VM, and `--download-only`
+just saves the ISO.
+
+To do it by hand, download an ISO from the
+[releases page](https://github.com/troyxmccall/boot2docker/releases), then swap it in. For the
+hardened one, use `~/Downloads/boot2docker-hardened.iso` in the second `cp`, but keep the name
+`boot2docker.iso` in the machine's folder:
 
 ```bash
 docker-machine stop default
